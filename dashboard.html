@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة التحكم | بيانات - Bayanaat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="main-wrapper">
+      <header id="app-topbar" class="topbar"></header>
+
+      <main class="main-content">
+        <div class="card-header" style="margin-bottom:18px;">
+          <div>
+            <h2 id="welcome-heading" style="margin:0 0 4px;font-size:1.3rem;">...</h2>
+            <p style="margin:0;color:var(--text-muted);font-size:0.9rem;" data-i18n="dashboardSub">ملخص مساحة العمل ومجموعات البيانات والتقارير المحفوظة.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a href="upload.html" class="btn btn-primary" data-i18n="uploadNewBtn">+ رفع ملف جديد</a>
+            <button id="export-backup-btn" class="btn btn-secondary" type="button" data-i18n="exportBackup">تصدير نسخة احتياطية (JSON)</button>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label" data-i18n="savedDatasets">مجموعات البيانات المحفوظة</div>
+            <div class="kpi-value" id="kpi-datasets">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label" data-i18n="totalRows">إجمالي الصفوف</div>
+            <div class="kpi-value" id="kpi-rows">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label" data-i18n="savedReports">التقارير المحفوظة</div>
+            <div class="kpi-value" id="kpi-reports">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label" data-i18n="subscriptionStatus">حالة الاشتراك</div>
+            <div class="kpi-value" id="kpi-plan" style="font-size:1.25rem;">-</div>
+            <div class="kpi-sub" id="kpi-plan-status"></div>
+          </div>
+        </section>
+
+        <!-- Saved Datasets Table -->
+        <section class="card">
+          <div class="card-header">
+            <h3 class="card-title" data-i18n="datasetsListTitle">مجموعات البيانات المحفوظة</h3>
+          </div>
+          <div id="datasets-container">
+            <div class="empty-state"><div class="spinner"></div></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      const pageDict = {
+        ar: {
+          pageTitle: 'لوحة التحكم',
+          dashboardSub: 'ملخص مساحة العمل ومجموعات البيانات والتقارير المحفوظة.',
+          uploadNewBtn: '+ رفع ملف بيانات',
+          datasetsListTitle: 'مجموعات البيانات الخاصة بك',
+          colName: 'الاسم',
+          colType: 'النوع',
+          colRows: 'الصفوف',
+          colCols: 'الأعمدة',
+          colQuality: 'الاكتمال',
+          colDate: 'تاريخ الرفع',
+          colActions: 'إجراءات',
+          setActive: 'تعيين نشط',
+          activeBadge: 'نشط',
+          previewBtn: 'معاينة',
+          analyzeBtn: 'تحليل',
+          deleteBtn: 'حذف',
+          backupDone: 'تم تصدير النسخة الاحتياطية بنجاح.',
+          welcomePrefix: 'مرحباً، '
+        },
+        en: {
+          pageTitle: 'Dashboard',
+          dashboardSub: 'Overview of your isolated workspace, saved datasets, and reports.',
+          uploadNewBtn: '+ Upload Dataset',
+          datasetsListTitle: 'Your Saved Datasets',
+          colName: 'Name',
+          colType: 'Format',
+          colRows: 'Rows',
+          colCols: 'Columns',
+          colQuality: 'Completeness',
+          colDate: 'Uploaded',
+          colActions: 'Actions',
+          setActive: 'Set Active',
+          activeBadge: 'Active',
+          previewBtn: 'Preview',
+          analyzeBtn: 'Analyze',
+          deleteBtn: 'Delete',
+          backupDone: 'Full JSON backup exported.',
+          welcomePrefix: 'Welcome, '
+        }
+      };
+
+      const ctx = await BayanaatApp.initAppShell('dashboard', 'pageTitle', pageDict);
+      if (!ctx) return;
+      const { user } = ctx;
+
+      document.getElementById('welcome-heading').textContent =
+        `${BayanaatApp.t('welcomePrefix', pageDict)}${user.name}`;
+
+      async function renderDashboard() {
+        const datasets = await BayanaatDB.getUserDatasets(user.id);
+        const reports = await BayanaatDB.getUserReports(user.id);
+        const activeId = await BayanaatDB.getActiveDatasetId(user.id);
+
+        const totalRows = datasets.reduce((acc, d) => acc + (d.rowCount || 0), 0);
+        document.getElementById('kpi-datasets').textContent = BayanaatApp.formatNumber(datasets.length);
+        document.getElementById('kpi-rows').textContent = BayanaatApp.formatNumber(totalRows);
+        document.getElementById('kpi-reports').textContent = BayanaatApp.formatNumber(reports.length);
+
+        const planLabel = user.plan === 'enterprise'
+          ? BayanaatApp.t('planEnterprise')
+          : user.plan === 'pro'
+            ? BayanaatApp.t('planPro')
+            : BayanaatApp.t('planFree');
+        document.getElementById('kpi-plan').textContent = planLabel;
+        document.getElementById('kpi-plan-status').textContent =
+          user.subscriptionStatus === 'canceled'
+            ? BayanaatApp.t('statusCanceled')
+            : BayanaatApp.t('statusActive');
+
+        const container = document.getElementById('datasets-container');
+        if (datasets.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-state-icon">📂</div>
+              <p>${BayanaatApp.t('emptyDatasets')}</p>
+              <a href="upload.html" class="btn btn-primary">${BayanaatApp.t('uploadNow')}</a>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>${BayanaatApp.t('colName', pageDict)}</th>
+                  <th>${BayanaatApp.t('colType', pageDict)}</th>
+                  <th>${BayanaatApp.t('colRows', pageDict)}</th>
+                  <th>${BayanaatApp.t('colCols', pageDict)}</th>
+                  <th>${BayanaatApp.t('colQuality', pageDict)}</th>
+                  <th>${BayanaatApp.t('colDate', pageDict)}</th>
+                  <th>${BayanaatApp.t('colActions', pageDict)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${datasets.map((ds) => `
+                  <tr>
+                    <td>
+                      <strong>${BayanaatApp.escapeHTML(ds.name)}</strong>
+                      ${ds.id === activeId ? `<span class="badge badge-success" style="margin-inline-start:6px;">${BayanaatApp.t('activeBadge', pageDict)}</span>` : ''}
+                    </td>
+                    <td><span class="badge badge-neutral">${BayanaatApp.escapeHTML((ds.fileType || '').toUpperCase())}</span></td>
+                    <td>${BayanaatApp.formatNumber(ds.rowCount)}</td>
+                    <td>${BayanaatApp.formatNumber(ds.colCount)}</td>
+                    <td>${ds.completenessPct !== undefined ? ds.completenessPct.toFixed(1) + '%' : '-'}</td>
+                    <td>${BayanaatApp.formatDate(ds.uploadedAt)}</td>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${ds.id !== activeId ? `<button class="btn btn-secondary btn-sm act-select" data-id="${ds.id}">${BayanaatApp.t('setActive', pageDict)}</button>` : ''}
+                        <a href="preview.html?id=${encodeURIComponent(ds.id)}" class="btn btn-secondary btn-sm">${BayanaatApp.t('previewBtn', pageDict)}</a>
+                        <a href="analysis.html?id=${encodeURIComponent(ds.id)}" class="btn btn-primary btn-sm">${BayanaatApp.t('analyzeBtn', pageDict)}</a>
+                        <button class="btn btn-outline-danger btn-sm act-delete" data-id="${ds.id}">${BayanaatApp.t('deleteBtn', pageDict)}</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+
+        container.querySelectorAll('.act-select').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            await BayanaatDB.setActiveDatasetId(user.id, btn.dataset.id);
+            const activeDs = await BayanaatDB.getActiveDataset(user.id);
+            const badge = document.getElementById('topbar-active-ds');
+            if (badge && activeDs) badge.textContent = activeDs.name;
+            renderDashboard();
+          });
+        });
+
+        container.querySelectorAll('.act-delete').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            if (!confirm(BayanaatApp.t('confirmDelete'))) return;
+            await BayanaatDB.deleteDataset(user.id, btn.dataset.id);
+            renderDashboard();
+          });
+        });
+      }
+
+      document.getElementById('export-backup-btn').addEventListener('click', async () => {
+        const backup = await BayanaatDB.exportUserBackup(user.id);
+        BayanaatApp.downloadJSON(`bayanaat-backup-${new Date().toISOString().slice(0, 10)}.json`, backup);
+        BayanaatApp.showToast(BayanaatApp.t('backupDone', pageDict), 'success');
+      });
+
+      await renderDashboard();
+    })();
+  </script>
+</body>
+</html>

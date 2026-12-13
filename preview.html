@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>معاينة البيانات | بيانات - Bayanaat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="main-wrapper">
+      <header id="app-topbar" class="topbar"></header>
+
+      <main class="main-content">
+        <div class="card">
+          <div class="form-row" style="align-items:end;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="dataset-select" data-i18n="selectDataset">اختر مجموعة البيانات</label>
+              <select id="dataset-select" class="form-select"></select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="search-input" data-i18n="searchLabel">بحث فوري في الجدول</label>
+              <input id="search-input" type="search" class="form-control" data-i18n-placeholder="searchPlaceholder" placeholder="ابحث في أي عمود...">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="page-size-select" data-i18n="rowsPerPage">عدد الصفوف بالصفحة</label>
+              <select id="page-size-select" class="form-select">
+                <option value="10">10</option>
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="preview-empty" class="card empty-state" style="display:none;">
+          <div class="empty-state-icon">🔍</div>
+          <p data-i18n="emptyDatasets">لم تقم برفع أي ملفات بيانات بعد.</p>
+          <a href="upload.html" class="btn btn-primary" data-i18n="uploadNow">رفع ملف بيانات الآن</a>
+        </div>
+
+        <div id="preview-content" style="display:none;">
+          <!-- Schema & Quality Metrics -->
+          <section class="card">
+            <div class="card-header">
+              <h3 class="card-title" data-i18n="schemaTitle">هيكل الأعمدة وجودة البيانات</h3>
+              <span id="dataset-metrics-badge" class="badge badge-primary"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="colName">العمود</th>
+                    <th data-i18n="colType">النوع</th>
+                    <th data-i18n="colUnique">القيم الفريدة</th>
+                    <th data-i18n="colMissing">القيم المفقودة</th>
+                    <th data-i18n="colCompleteness">نسبة الاكتمال</th>
+                  </tr>
+                </thead>
+                <tbody id="schema-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Interactive Data Table -->
+          <section class="card">
+            <div class="card-header">
+              <h3 class="card-title" data-i18n="tableTitle">جدول البيانات التفاعلي</h3>
+              <span id="filtered-count-badge" class="badge badge-neutral"></span>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead id="data-thead"></thead>
+                <tbody id="data-tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <div id="page-info" style="font-size:0.88rem;color:var(--text-secondary);"></div>
+              <div style="display:flex;gap:8px;">
+                <button id="prev-page-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="prevPage">السابق</button>
+                <button id="next-page-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="nextPage">التالي</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      const pageDict = {
+        ar: {
+          pageTitle: 'معاينة البيانات',
+          selectDataset: 'اختر مجموعة البيانات',
+          searchLabel: 'بحث فوري في الجدول',
+          searchPlaceholder: 'ابحث في جميع الأعمدة...',
+          rowsPerPage: 'صفوف لكل صفحة',
+          schemaTitle: 'هيكل الأعمدة وجودة البيانات',
+          colName: 'اسم العمود',
+          colType: 'النوع',
+          colUnique: 'القيم الفريدة',
+          colMissing: 'القيم المفقودة',
+          colCompleteness: 'نسبة الاكتمال',
+          tableTitle: 'جدول البيانات التفاعلي (انقر على العمود للترتيب)',
+          prevPage: 'السابق',
+          nextPage: 'التالي',
+          rowsWord: 'صف',
+          completenessWord: 'اكتمال البيانات',
+          pageOf: 'صفحة {p} من {t}',
+          noMatches: 'لا توجد نتائج مطابقة للبحث.'
+        },
+        en: {
+          pageTitle: 'Data Preview',
+          selectDataset: 'Select Dataset',
+          searchLabel: 'Instant Table Search',
+          searchPlaceholder: 'Search across all columns...',
+          rowsPerPage: 'Rows per page',
+          schemaTitle: 'Column Schema & Data Quality',
+          colName: 'Column Name',
+          colType: 'Inferred Type',
+          colUnique: 'Unique Values',
+          colMissing: 'Missing Values',
+          colCompleteness: 'Completeness',
+          tableTitle: 'Interactive Data Table (Click header to sort)',
+          prevPage: 'Previous',
+          nextPage: 'Next',
+          rowsWord: 'rows',
+          completenessWord: 'Completeness',
+          pageOf: 'Page {p} of {t}',
+          noMatches: 'No matching rows found.'
+        }
+      };
+
+      const ctx = await BayanaatApp.initAppShell('preview', 'pageTitle', pageDict);
+      if (!ctx) return;
+      const { user } = ctx;
+
+      const datasets = await BayanaatDB.getUserDatasets(user.id);
+      const selectEl = document.getElementById('dataset-select');
+      const emptyEl = document.getElementById('preview-empty');
+      const contentEl = document.getElementById('preview-content');
+
+      if (datasets.length === 0) {
+        emptyEl.style.display = 'block';
+        selectEl.disabled = true;
+        return;
+      }
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const paramId = urlParams.get('id');
+      let activeId = paramId || (await BayanaatDB.getActiveDatasetId(user.id)) || datasets[0].id;
+      if (!datasets.some((d) => d.id === activeId)) activeId = datasets[0].id;
+
+      selectEl.innerHTML = datasets.map((d) =>
+        `<option value="${d.id}" ${d.id === activeId ? 'selected' : ''}>${BayanaatApp.escapeHTML(d.name)} (${BayanaatApp.formatNumber(d.rowCount)})</option>`
+      ).join('');
+
+      let currentDataset = null;
+      let searchTerm = '';
+      let sortCol = null;
+      let sortDir = 'asc';
+      let currentPage = 1;
+      let pageSize = 25;
+
+      async function loadDataset(id) {
+        currentDataset = await BayanaatDB.getDatasetById(user.id, id);
+        if (!currentDataset) return;
+        await BayanaatDB.setActiveDatasetId(user.id, id);
+        const topBadge = document.getElementById('topbar-active-ds');
+        if (topBadge) topBadge.textContent = currentDataset.name;
+
+        currentPage = 1;
+        sortCol = null;
+        renderSchema();
+        renderTable();
+        contentEl.style.display = 'block';
+      }
+
+      function renderSchema() {
+        document.getElementById('dataset-metrics-badge').textContent =
+          `${BayanaatApp.formatNumber(currentDataset.rowCount)} ${BayanaatApp.t('rowsWord', pageDict)} • ${currentDataset.completenessPct.toFixed(1)}% ${BayanaatApp.t('completenessWord', pageDict)}`;
+
+        document.getElementById('schema-tbody').innerHTML = currentDataset.columns.map((c) => `
+          <tr>
+            <td><strong>${BayanaatApp.escapeHTML(c.name)}</strong></td>
+            <td><span class="badge badge-primary">${c.type}</span></td>
+            <td>${BayanaatApp.formatNumber(c.uniqueCount)}</td>
+            <td>${BayanaatApp.formatNumber(c.missingCount)} (${c.missingPct.toFixed(1)}%)</td>
+            <td>${(100 - c.missingPct).toFixed(1)}%</td>
+          </tr>
+        `).join('');
+      }
+
+      function getFilteredSortedRows() {
+        let rows = currentDataset.rows;
+        if (searchTerm) {
+          const q = searchTerm.toLowerCase();
+          rows = rows.filter((r) =>
+            currentDataset.columns.some((c) =>
+              r[c.name] !== null && r[c.name] !== undefined && String(r[c.name]).toLowerCase().includes(q)
+            )
+          );
+        }
+        if (sortCol) {
+          const colMeta = currentDataset.columns.find((c) => c.name === sortCol);
+          const isNum = colMeta && colMeta.type === 'number';
+          rows = [...rows].sort((a, b) => {
+            const va = a[sortCol];
+            const vb = b[sortCol];
+            if (va === null || va === undefined) return 1;
+            if (vb === null || vb === undefined) return -1;
+            let cmp = 0;
+            if (isNum) {
+              cmp = Number(va) - Number(vb);
+            } else {
+              cmp = String(va).localeCompare(String(vb), undefined, { numeric: true });
+            }
+            return sortDir === 'asc' ? cmp : -cmp;
+          });
+        }
+        return rows;
+      }
+
+      function renderTable() {
+        const rows = getFilteredSortedRows();
+        const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        document.getElementById('filtered-count-badge').textContent =
+          `${BayanaatApp.formatNumber(rows.length)} ${BayanaatApp.t('rowsWord', pageDict)}`;
+
+        const thead = document.getElementById('data-thead');
+        thead.innerHTML = `
+          <tr>
+            <th>#</th>
+            ${currentDataset.columns.map((c) => {
+              const arrow = sortCol === c.name ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+              return `<th class="sortable" data-col="${BayanaatApp.escapeHTML(c.name)}">${BayanaatApp.escapeHTML(c.name)}${arrow}</th>`;
+            }).join('')}
+          </tr>
+        `;
+
+        thead.querySelectorAll('th.sortable').forEach((th) => {
+          th.addEventListener('click', () => {
+            const col = th.dataset.col;
+            if (sortCol === col) {
+              sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+            } else {
+              sortCol = col;
+              sortDir = 'asc';
+            }
+            renderTable();
+          });
+        });
+
+        const start = (currentPage - 1) * pageSize;
+        const pageRows = rows.slice(start, start + pageSize);
+        const tbody = document.getElementById('data-tbody');
+
+        if (pageRows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="${currentDataset.columns.length + 1}" style="text-align:center;color:var(--text-muted);padding:24px;">${BayanaatApp.t('noMatches', pageDict)}</td></tr>`;
+        } else {
+          tbody.innerHTML = pageRows.map((r, idx) => `
+            <tr>
+              <td style="color:var(--text-muted);">${start + idx + 1}</td>
+              ${currentDataset.columns.map((c) => {
+                const val = r[c.name];
+                return `<td>${val === null || val === undefined ? '<span style="color:var(--text-muted);font-style:italic;">null</span>' : BayanaatApp.escapeHTML(val)}</td>`;
+              }).join('')}
+            </tr>
+          `).join('');
+        }
+
+        document.getElementById('page-info').textContent =
+          BayanaatApp.t('pageOf', pageDict).replace('{p}', currentPage).replace('{t}', totalPages);
+        document.getElementById('prev-page-btn').disabled = currentPage <= 1;
+        document.getElementById('next-page-btn').disabled = currentPage >= totalPages;
+      }
+
+      selectEl.addEventListener('change', (e) => loadDataset(e.target.value));
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        searchTerm = e.target.value.trim();
+        currentPage = 1;
+        renderTable();
+      });
+      document.getElementById('page-size-select').addEventListener('change', (e) => {
+        pageSize = Number(e.target.value);
+        currentPage = 1;
+        renderTable();
+      });
+      document.getElementById('prev-page-btn').addEventListener('click', () => {
+        if (currentPage > 1) {
+          currentPage--;
+          renderTable();
+        }
+      });
+      document.getElementById('next-page-btn').addEventListener('click', () => {
+        currentPage++;
+        renderTable();
+      });
+
+      await loadDataset(activeId);
+    })();
+  </script>
+</body>
+</html>

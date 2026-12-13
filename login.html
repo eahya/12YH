@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تسجيل الدخول | بيانات - Bayanaat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="auth-page">
+  <div class="auth-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <div class="brand-logo" style="color:var(--text-primary);">
+        <span class="brand-icon">ب</span>
+        <span data-i18n="brandName">بيانات | Bayanaat</span>
+      </div>
+      <button id="login-lang-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="langSwitch">English</button>
+    </div>
+
+    <div class="auth-tabs">
+      <button id="tab-signin" class="auth-tab active" type="button" data-i18n="signInTab">تسجيل الدخول</button>
+      <button id="tab-signup" class="auth-tab" type="button" data-i18n="signUpTab">إنشاء حساب</button>
+    </div>
+
+    <div id="auth-error" class="alert alert-danger" style="display:none;"></div>
+    <div id="auth-success" class="alert alert-success" style="display:none;"></div>
+
+    <!-- Sign In Form -->
+    <form id="signin-form">
+      <div class="form-group">
+        <label class="form-label" for="signin-email" data-i18n="emailLabel">البريد الإلكتروني</label>
+        <input id="signin-email" type="email" class="form-control" required autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="signin-password" data-i18n="passwordLabel">كلمة المرور</label>
+        <input id="signin-password" type="password" class="form-control" required autocomplete="current-password">
+      </div>
+      <button id="signin-submit" type="submit" class="btn btn-primary" style="width:100%;" data-i18n="signInBtn">دخول إلى المنصة</button>
+    </form>
+
+    <!-- Sign Up Form -->
+    <form id="signup-form" style="display:none;">
+      <div class="form-group">
+        <label class="form-label" for="signup-name" data-i18n="nameLabel">الاسم الكامل</label>
+        <input id="signup-name" type="text" class="form-control" required minlength="2">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="signup-email" data-i18n="emailLabel">البريد الإلكتروني</label>
+        <input id="signup-email" type="email" class="form-control" required autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="signup-password" data-i18n="passwordLabel">كلمة المرور (6 أحرف على الأقل)</label>
+        <input id="signup-password" type="password" class="form-control" required minlength="6" autocomplete="new-password">
+      </div>
+      <button id="signup-submit" type="submit" class="btn btn-primary" style="width:100%;" data-i18n="signUpBtn">إنشاء الحساب (تشفير SHA-256)</button>
+    </form>
+
+    <p style="font-size:0.8rem;color:var(--text-muted);text-align:center;margin-top:18px;margin-bottom:0;" data-i18n="securityNote">
+      يتم تشفير كلمات المرور محليًا باستخدام SHA-256 وعزل بيانات كل حساب داخل قاعدة بيانات IndexedDB.
+    </p>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      const pageDict = {
+        ar: {
+          signInTab: 'تسجيل الدخول',
+          signUpTab: 'إنشاء حساب',
+          emailLabel: 'البريد الإلكتروني',
+          passwordLabel: 'كلمة المرور',
+          nameLabel: 'الاسم الكامل',
+          signInBtn: 'دخول إلى المنصة',
+          signUpBtn: 'إنشاء الحساب',
+          securityNote: 'يتم تشفير كلمات المرور باستخدام SHA-256 وعزل بيانات كل مستخدم بالكامل.',
+          invalidCreds: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+          emailExists: 'هذا البريد الإلكتروني مسجل بالفعل.',
+          shortPassword: 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.',
+          accountCreated: 'تم إنشاء الحساب بنجاح! جاري تحويلك...'
+        },
+        en: {
+          signInTab: 'Sign In',
+          signUpTab: 'Create Account',
+          emailLabel: 'Email Address',
+          passwordLabel: 'Password',
+          nameLabel: 'Full Name',
+          signInBtn: 'Sign In to Platform',
+          signUpBtn: 'Create Account',
+          securityNote: 'Passwords are hashed with SHA-256 and each user workspace is strictly isolated in IndexedDB.',
+          invalidCreds: 'Invalid email or password.',
+          emailExists: 'An account with this email already exists.',
+          shortPassword: 'Password must be at least 6 characters.',
+          accountCreated: 'Account created successfully! Redirecting...'
+        }
+      };
+
+      await BayanaatApp.redirectIfAuthenticated();
+      BayanaatApp.applyTranslations(pageDict);
+
+      const tabSignIn = document.getElementById('tab-signin');
+      const tabSignUp = document.getElementById('tab-signup');
+      const signInForm = document.getElementById('signin-form');
+      const signUpForm = document.getElementById('signup-form');
+      const errBox = document.getElementById('auth-error');
+      const okBox = document.getElementById('auth-success');
+
+      function clearAlerts() {
+        errBox.style.display = 'none';
+        okBox.style.display = 'none';
+      }
+
+      tabSignIn.addEventListener('click', () => {
+        clearAlerts();
+        tabSignIn.classList.add('active');
+        tabSignUp.classList.remove('active');
+        signInForm.style.display = 'block';
+        signUpForm.style.display = 'none';
+      });
+
+      tabSignUp.addEventListener('click', () => {
+        clearAlerts();
+        tabSignUp.classList.add('active');
+        tabSignIn.classList.remove('active');
+        signUpForm.style.display = 'block';
+        signInForm.style.display = 'none';
+      });
+
+      document.getElementById('login-lang-btn').addEventListener('click', () => {
+        const next = BayanaatApp.getLang() === 'ar' ? 'en' : 'ar';
+        BayanaatApp.setLang(next);
+        BayanaatApp.applyTranslations(pageDict);
+      });
+
+      signInForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlerts();
+        const email = document.getElementById('signin-email').value.trim();
+        const password = document.getElementById('signin-password').value;
+        const btn = document.getElementById('signin-submit');
+        btn.disabled = true;
+        try {
+          const user = await BayanaatDB.authenticateUser(email, password);
+          if (!user) {
+            errBox.textContent = BayanaatApp.t('invalidCreds', pageDict);
+            errBox.style.display = 'flex';
+            return;
+          }
+          BayanaatApp.setSession(user.id);
+          if (user.language) BayanaatApp.setLang(user.language);
+          window.location.replace('dashboard.html');
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.style.display = 'flex';
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      signUpForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlerts();
+        const name = document.getElementById('signup-name').value.trim();
+        const email = document.getElementById('signup-email').value.trim();
+        const password = document.getElementById('signup-password').value;
+        if (password.length < 6) {
+          errBox.textContent = BayanaatApp.t('shortPassword', pageDict);
+          errBox.style.display = 'flex';
+          return;
+        }
+        const btn = document.getElementById('signup-submit');
+        btn.disabled = true;
+        try {
+          const user = await BayanaatDB.createUser({
+            name,
+            email,
+            password,
+            language: BayanaatApp.getLang()
+          });
+          BayanaatApp.setSession(user.id);
+          okBox.textContent = BayanaatApp.t('accountCreated', pageDict);
+          okBox.style.display = 'flex';
+          setTimeout(() => window.location.replace('dashboard.html'), 600);
+        } catch (err) {
+          errBox.textContent = err.message === 'EMAIL_EXISTS'
+            ? BayanaatApp.t('emailExists', pageDict)
+            : err.message;
+          errBox.style.display = 'flex';
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

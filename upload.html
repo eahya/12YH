@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>رفع البيانات | بيانات - Bayanaat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="main-wrapper">
+      <header id="app-topbar" class="topbar"></header>
+
+      <main class="main-content">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title" data-i18n="uploadHeading">رفع ملف بيانات جديد (CSV / XLSX / JSON)</h2>
+            <span class="badge badge-neutral" data-i18n="maxSizeBadge">الحد الأقصى: 10MB</span>
+          </div>
+
+          <div id="upload-alert" class="alert" style="display:none;"></div>
+
+          <div id="dropzone" class="dropzone">
+            <div style="font-size:2.4rem;margin-bottom:10px;">📁</div>
+            <p style="margin:0 0 8px;font-weight:700;" data-i18n="dropText">اسحب وأفلت ملف البيانات هنا، أو انقر للاختيار</p>
+            <p style="margin:0 0 14px;color:var(--text-muted);font-size:0.86rem;" data-i18n="supportedText">الصيغ المدعومة: .csv, .xlsx, .json (بحد أقصى 10 ميجابايت)</p>
+            <input id="file-input" type="file" accept=".csv,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;">
+            <button id="choose-file-btn" class="btn btn-primary" type="button" data-i18n="chooseBtn">اختيار ملف</button>
+          </div>
+
+          <div id="progress-section" style="display:none;margin-top:20px;">
+            <div style="display:flex;justify-content:space-between;font-size:0.88rem;font-weight:600;">
+              <span id="progress-label">...</span>
+              <span id="progress-pct">0%</span>
+            </div>
+            <div class="progress-bar-wrap">
+              <div id="progress-fill" class="progress-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Upload Summary Result -->
+        <div id="result-card" class="card" style="display:none;">
+          <div class="card-header">
+            <h3 class="card-title" data-i18n="profileResultTitle">تم تحليل الملف وحفظه في قاعدة البيانات</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a id="go-preview-btn" href="preview.html" class="btn btn-secondary btn-sm" data-i18n="goPreview">معاينة البيانات</a>
+              <a id="go-analysis-btn" href="analysis.html" class="btn btn-primary btn-sm" data-i18n="goAnalysis">تحليل البيانات</a>
+            </div>
+          </div>
+          <div id="result-summary"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      const MAX_BYTES = 10 * 1024 * 1024;
+      const pageDict = {
+        ar: {
+          pageTitle: 'رفع البيانات',
+          uploadHeading: 'رفع ملف بيانات جديد (CSV / XLSX / JSON)',
+          maxSizeBadge: 'الحد الأقصى: 10MB',
+          dropText: 'اسحب وأفلت ملف البيانات هنا، أو انقر للاختيار',
+          supportedText: 'الصيغ المدعومة: .csv, .xlsx, .json (بحد أقصى 10 ميجابايت)',
+          chooseBtn: 'اختيار ملف',
+          profileResultTitle: 'تم تحليل الملف وحفظه بنجاح',
+          goPreview: 'معاينة الجدول',
+          goAnalysis: 'تحليل البيانات',
+          errType: 'صيغة الملف غير مدعومة. يرجى رفع ملف CSV أو XLSX أو JSON فقط.',
+          errSize: 'حجم الملف يتجاوز الحد الأقصى المسموح به (10MB).',
+          errEmpty: 'الملف فارغ أو لا يحتوي على صفوف صالحة.',
+          errXlsxLib: 'تعذر تحميل مكتبة قراءة ملفات XLSX (تأكد من الاتصال بالإنترنت أو استخدم CSV/JSON).',
+          stepReading: 'جاري قراءة الملف...',
+          stepParsing: 'جاري تحليل الصفوف والأعمدة...',
+          stepProfiling: 'جاري فحص جودة البيانات والأنواع...',
+          stepSaving: 'جاري الحفظ الدائم في IndexedDB...',
+          stepDone: 'تم الحفظ بنجاح!',
+          colName: 'العمود',
+          colType: 'النوع المستنتج',
+          colMissing: 'القيم المفقودة',
+          colCompleteness: 'الاكتمال'
+        },
+        en: {
+          pageTitle: 'Upload Data',
+          uploadHeading: 'Upload New Dataset (CSV / XLSX / JSON)',
+          maxSizeBadge: 'Max Size: 10MB',
+          dropText: 'Drag and drop your data file here, or click to browse',
+          supportedText: 'Supported formats: .csv, .xlsx, .json (Max 10MB)',
+          chooseBtn: 'Choose File',
+          profileResultTitle: 'File Profiled and Saved to Database',
+          goPreview: 'Preview Data',
+          goAnalysis: 'Analyze Data',
+          errType: 'Unsupported file format. Please upload CSV, XLSX, or JSON.',
+          errSize: 'File size exceeds the 10MB limit.',
+          errEmpty: 'The file is empty or contains no valid rows.',
+          errXlsxLib: 'XLSX parser library failed to load (check internet connection or use CSV/JSON).',
+          stepReading: 'Reading file...',
+          stepParsing: 'Parsing rows and columns...',
+          stepProfiling: 'Profiling schema and data quality...',
+          stepSaving: 'Saving persistently to IndexedDB...',
+          stepDone: 'Saved successfully!',
+          colName: 'Column',
+          colType: 'Inferred Type',
+          colMissing: 'Missing Values',
+          colCompleteness: 'Completeness'
+        }
+      };
+
+      const ctx = await BayanaatApp.initAppShell('upload', 'pageTitle', pageDict);
+      if (!ctx) return;
+      const { user } = ctx;
+
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('file-input');
+      const chooseBtn = document.getElementById('choose-file-btn');
+      const alertBox = document.getElementById('upload-alert');
+      const progressSection = document.getElementById('progress-section');
+      const progressLabel = document.getElementById('progress-label');
+      const progressPct = document.getElementById('progress-pct');
+      const progressFill = document.getElementById('progress-fill');
+      const resultCard = document.getElementById('result-card');
+      const resultSummary = document.getElementById('result-summary');
+
+      function showAlert(msg, type = 'danger') {
+        alertBox.className = `alert alert-${type}`;
+        alertBox.textContent = msg;
+        alertBox.style.display = 'flex';
+      }
+
+      function setProgress(pct, label) {
+        progressSection.style.display = 'block';
+        progressFill.style.width = `${pct}%`;
+        progressPct.textContent = `${pct}%`;
+        progressLabel.textContent = label;
+      }
+
+      function parseCSV(text) {
+        const cleanText = text.replace(/^\uFEFF/, '');
+        const rows = [];
+        let row = [];
+        let field = '';
+        let inQuotes = false;
+
+        for (let i = 0; i < cleanText.length; i++) {
+          const c = cleanText[i];
+          const next = cleanText[i + 1];
+          if (inQuotes) {
+            if (c === '"' && next === '"') {
+              field += '"';
+              i++;
+            } else if (c === '"') {
+              inQuotes = false;
+            } else {
+              field += c;
+            }
+          } else {
+            if (c === '"') {
+              inQuotes = true;
+            } else if (c === ',') {
+              row.push(field.trim());
+              field = '';
+            } else if (c === '\r' && next === '\n') {
+              row.push(field.trim());
+              if (row.some((cell) => cell !== '')) rows.push(row);
+              row = [];
+              field = '';
+              i++;
+            } else if (c === '\n' || c === '\r') {
+              row.push(field.trim());
+              if (row.some((cell) => cell !== '')) rows.push(row);
+              row = [];
+              field = '';
+            } else {
+              field += c;
+            }
+          }
+        }
+        if (field.length > 0 || row.length > 0) {
+          row.push(field.trim());
+          if (row.some((cell) => cell !== '')) rows.push(row);
+        }
+        if (rows.length < 2) return [];
+        const headers = rows[0].map((h, idx) => h || `Column_${idx + 1}`);
+        return rows.slice(1).map((r) => {
+          const obj = {};
+          headers.forEach((h, idx) => {
+            obj[h] = r[idx] !== undefined ? r[idx] : '';
+          });
+          return obj;
+        });
+      }
+
+      function inferColumnType(values) {
+        const nonEmpty = values.filter((v) => v !== null && v !== undefined && String(v).trim() !== '');
+        if (nonEmpty.length === 0) return 'string';
+        const isNum = nonEmpty.every((v) => !Number.isNaN(Number(v)) && String(v).trim() !== '');
+        if (isNum) return 'number';
+        const isBool = nonEmpty.every((v) => ['true', 'false', '0', '1'].includes(String(v).toLowerCase()));
+        if (isBool) return 'boolean';
+        const isDate = nonEmpty.every((v) => !Number.isNaN(Date.parse(String(v))) && String(v).length >= 6);
+        if (isDate) return 'date';
+        return 'string';
+      }
+
+      function profileRows(rows) {
+        const colSet = new Set();
+        rows.forEach((r) => Object.keys(r).forEach((k) => colSet.add(k)));
+        const colNames = Array.from(colSet);
+        const totalRows = rows.length;
+        let totalMissing = 0;
+
+        const columns = colNames.map((name) => {
+          const vals = rows.map((r) => r[name]);
+          let missingCount = 0;
+          const unique = new Set();
+          vals.forEach((v) => {
+            if (v === null || v === undefined || String(v).trim() === '') {
+              missingCount++;
+            } else {
+              unique.add(String(v));
+            }
+          });
+          totalMissing += missingCount;
+          const missingPct = totalRows > 0 ? (missingCount / totalRows) * 100 : 0;
+          return {
+            name,
+            type: inferColumnType(vals),
+            missingCount,
+            missingPct,
+            uniqueCount: unique.size
+          };
+        });
+
+        const totalCells = totalRows * colNames.length;
+        const completenessPct = totalCells > 0 ? ((totalCells - totalMissing) / totalCells) * 100 : 100;
+
+        // Normalize numeric values where appropriate
+        const normalizedRows = rows.map((r) => {
+          const out = {};
+          columns.forEach((c) => {
+            const raw = r[c.name];
+            if (raw === null || raw === undefined || String(raw).trim() === '') {
+              out[c.name] = null;
+            } else if (c.type === 'number') {
+              out[c.name] = Number(raw);
+            } else {
+              out[c.name] = raw;
+            }
+          });
+          return out;
+        });
+
+        return { columns, normalizedRows, completenessPct };
+      }
+
+      async function processFile(file) {
+        alertBox.style.display = 'none';
+        resultCard.style.display = 'none';
+
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (!['csv', 'xlsx', 'json'].includes(ext)) {
+          showAlert(BayanaatApp.t('errType', pageDict));
+          return;
+        }
+        if (file.size > MAX_BYTES) {
+          showAlert(BayanaatApp.t('errSize', pageDict));
+          return;
+        }
+
+        try {
+          setProgress(20, BayanaatApp.t('stepReading', pageDict));
+          let rawRows = [];
+
+          if (ext === 'csv') {
+            const text = await file.text();
+            setProgress(45, BayanaatApp.t('stepParsing', pageDict));
+            rawRows = parseCSV(text);
+          } else if (ext === 'json') {
+            const text = await file.text();
+            setProgress(45, BayanaatApp.t('stepParsing', pageDict));
+            const parsed = JSON.parse(text);
+            if (Array.isArray(parsed)) {
+              rawRows = parsed;
+            } else if (parsed && Array.isArray(parsed.data)) {
+              rawRows = parsed.data;
+            } else if (parsed && typeof parsed === 'object') {
+              rawRows = [parsed];
+            }
+          } else if (ext === 'xlsx') {
+            if (typeof XLSX === 'undefined') {
+              throw new Error(BayanaatApp.t('errXlsxLib', pageDict));
+            }
+            const buffer = await file.arrayBuffer();
+            setProgress(45, BayanaatApp.t('stepParsing', pageDict));
+            const wb = XLSX.read(buffer, { type: 'array' });
+            const firstSheet = wb.SheetNames[0];
+            rawRows = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: '' });
+          }
+
+          if (!Array.isArray(rawRows) || rawRows.length === 0) {
+            throw new Error(BayanaatApp.t('errEmpty', pageDict));
+          }
+
+          setProgress(70, BayanaatApp.t('stepProfiling', pageDict));
+          const { columns, normalizedRows, completenessPct } = profileRows(rawRows);
+
+          setProgress(90, BayanaatApp.t('stepSaving', pageDict));
+          const saved = await BayanaatDB.saveDataset(user.id, {
+            name: file.name,
+            fileType: ext,
+            fileSize: file.size,
+            rowCount: normalizedRows.length,
+            colCount: columns.length,
+            columns,
+            rows: normalizedRows,
+            completenessPct
+          });
+
+          setProgress(100, BayanaatApp.t('stepDone', pageDict));
+          const topBadge = document.getElementById('topbar-active-ds');
+          if (topBadge) topBadge.textContent = saved.name;
+
+          document.getElementById('go-preview-btn').href = `preview.html?id=${encodeURIComponent(saved.id)}`;
+          document.getElementById('go-analysis-btn').href = `analysis.html?id=${encodeURIComponent(saved.id)}`;
+
+          resultSummary.innerHTML = `
+            <p style="margin-top:0;">
+              <strong>${BayanaatApp.escapeHTML(saved.name)}</strong> —
+              ${BayanaatApp.formatNumber(saved.rowCount)} ${BayanaatApp.getLang() === 'ar' ? 'صف' : 'rows'} ×
+              ${BayanaatApp.formatNumber(saved.colCount)} ${BayanaatApp.getLang() === 'ar' ? 'عمود' : 'columns'}
+              (${saved.completenessPct.toFixed(1)}% ${BayanaatApp.t('colCompleteness', pageDict)})
+            </p>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>${BayanaatApp.t('colName', pageDict)}</th>
+                    <th>${BayanaatApp.t('colType', pageDict)}</th>
+                    <th>${BayanaatApp.t('colMissing', pageDict)}</th>
+                    <th>${BayanaatApp.t('colCompleteness', pageDict)}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${columns.map((c) => `
+                    <tr>
+                      <td><strong>${BayanaatApp.escapeHTML(c.name)}</strong></td>
+                      <td><span class="badge badge-primary">${c.type}</span></td>
+                      <td>${BayanaatApp.formatNumber(c.missingCount)} (${c.missingPct.toFixed(1)}%)</td>
+                      <td>${(100 - c.missingPct).toFixed(1)}%</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+          resultCard.style.display = 'block';
+          BayanaatApp.showToast(BayanaatApp.t('stepDone', pageDict), 'success');
+        } catch (err) {
+          progressSection.style.display = 'none';
+          showAlert(err.message || 'Upload failed');
+        }
+      }
+
+      chooseBtn.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('click', (e) => {
+        if (e.target !== chooseBtn) fileInput.click();
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files[0]) processFile(e.target.files[0]);
+      });
+
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+      });
+    })();
+  </script>
+</body>
+</html>

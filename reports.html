@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>التقارير | بيانات - Bayanaat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="main-wrapper">
+      <header id="app-topbar" class="topbar"></header>
+
+      <main class="main-content">
+        <div class="card no-print">
+          <div class="card-header" style="margin-bottom:0;">
+            <div>
+              <h2 class="card-title" data-i18n="reportsHeading">التقارير المحفوظة</h2>
+              <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.88rem;" data-i18n="reportsSub">إعادة فتح التحليلات ونتائج الذكاء الاصطناعي، حذفها، أو تصديرها بصيغة CSV أو PDF.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="reports-container" class="no-print">
+          <div class="card empty-state"><div class="spinner"></div></div>
+        </div>
+
+        <!-- Active Report Detail & Print Area -->
+        <section id="report-detail-card" class="card" style="display:none;">
+          <div class="card-header">
+            <div>
+              <span id="detail-type-badge" class="badge badge-primary"></span>
+              <h3 id="detail-title" style="margin:6px 0 4px;"></h3>
+              <div id="detail-meta" style="font-size:0.84rem;color:var(--text-muted);"></div>
+            </div>
+            <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="export-csv-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="exportCsv">تصدير CSV</button>
+              <button id="export-pdf-btn" class="btn btn-primary btn-sm" type="button" data-i18n="exportPdf">تصدير PDF (طباعة)</button>
+              <button id="close-detail-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="closeBtn">إغلاق</button>
+            </div>
+          </div>
+          <div id="detail-body"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      const pageDict = {
+        ar: {
+          pageTitle: 'التقارير',
+          reportsHeading: 'التقارير المحفوظة',
+          reportsSub: 'إعادة فتح التحليلات ونتائج الذكاء الاصطناعي وتصديرها بصيغة CSV أو PDF.',
+          emptyReports: 'لا توجد تقارير محفوظة بعد. احفظ تحليلاً أو نتيجة ذكاء اصطناعي أولاً.',
+          typeAnalysis: 'تحليل إحصائي',
+          typeAI: 'ذكاء اصطناعي',
+          openBtn: 'فتح التقرير',
+          deleteBtn: 'حذف',
+          exportCsv: 'تصدير CSV',
+          exportPdf: 'تصدير PDF',
+          closeBtn: 'إغلاق',
+          datasetWord: 'المجموعة:',
+          promptLabel: 'السؤال:',
+          answerLabel: 'الإجابة:',
+          deletedToast: 'تم حذف التقرير.'
+        },
+        en: {
+          pageTitle: 'Reports',
+          reportsHeading: 'Saved Reports',
+          reportsSub: 'Reopen saved statistical analyses and AI insights, delete entries, or export as CSV / printable PDF.',
+          emptyReports: 'No saved reports yet. Save an analysis or AI insight first.',
+          typeAnalysis: 'Statistical Analysis',
+          typeAI: 'AI Insight',
+          openBtn: 'Open Report',
+          deleteBtn: 'Delete',
+          exportCsv: 'Export CSV',
+          exportPdf: 'Export PDF',
+          closeBtn: 'Close',
+          datasetWord: 'Dataset:',
+          promptLabel: 'Question:',
+          answerLabel: 'AI Response:',
+          deletedToast: 'Report deleted.'
+        }
+      };
+
+      const ctx = await BayanaatApp.initAppShell('reports', 'pageTitle', pageDict);
+      if (!ctx) return;
+      const { user } = ctx;
+
+      const container = document.getElementById('reports-container');
+      const detailCard = document.getElementById('report-detail-card');
+      let activeReport = null;
+      let detailChart = null;
+
+      async function renderList() {
+        const reports = await BayanaatDB.getUserReports(user.id);
+        if (reports.length === 0) {
+          container.innerHTML = `
+            <div class="card empty-state">
+              <div class="empty-state-icon">📑</div>
+              <p>${BayanaatApp.t('emptyReports', pageDict)}</p>
+              <a href="analysis.html" class="btn btn-primary">${BayanaatApp.t('navAnalysis')}</a>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="grid-2">
+            ${reports.map((r) => `
+              <div class="card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <span class="badge ${r.type === 'ai' ? 'badge-info' : 'badge-primary'}">
+                      ${r.type === 'ai' ? BayanaatApp.t('typeAI', pageDict) : BayanaatApp.t('typeAnalysis', pageDict)}
+                    </span>
+                    <span style="font-size:0.78rem;color:var(--text-muted);">${BayanaatApp.formatDate(r.createdAt)}</span>
+                  </div>
+                  <h3 style="margin:0 0 6px;font-size:1rem;">${BayanaatApp.escapeHTML(r.title)}</h3>
+                  <p style="margin:0 0 12px;font-size:0.86rem;color:var(--text-secondary);">
+                    ${BayanaatApp.t('datasetWord', pageDict)} <strong>${BayanaatApp.escapeHTML(r.datasetName)}</strong><br>
+                    ${BayanaatApp.escapeHTML(r.summary || '')}
+                  </p>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn btn-primary btn-sm act-open" data-id="${r.id}">${BayanaatApp.t('openBtn', pageDict)}</button>
+                  <button class="btn btn-outline-danger btn-sm act-del" data-id="${r.id}">${BayanaatApp.t('deleteBtn', pageDict)}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+
+        container.querySelectorAll('.act-open').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const rep = reports.find((x) => x.id === btn.dataset.id);
+            if (rep) openReport(rep);
+          });
+        });
+
+        container.querySelectorAll('.act-del').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            if (!confirm(BayanaatApp.t('confirmDelete'))) return;
+            await BayanaatDB.deleteReport(user.id, btn.dataset.id);
+            if (activeReport && activeReport.id === btn.dataset.id) {
+              detailCard.style.display = 'none';
+              activeReport = null;
+            }
+            BayanaatApp.showToast(BayanaatApp.t('deletedToast', pageDict), 'success');
+            renderList();
+          });
+        });
+      }
+
+      function openReport(rep) {
+        activeReport = rep;
+        document.getElementById('detail-type-badge').textContent =
+          rep.type === 'ai' ? BayanaatApp.t('typeAI', pageDict) : BayanaatApp.t('typeAnalysis', pageDict);
+        document.getElementById('detail-title').textContent = rep.title;
+        document.getElementById('detail-meta').textContent =
+          `${BayanaatApp.t('datasetWord', pageDict)} ${rep.datasetName} • ${BayanaatApp.formatDate(rep.createdAt)}`;
+
+        const bodyEl = document.getElementById('detail-body');
+        if (rep.type === 'ai') {
+          bodyEl.innerHTML = `
+            <p><strong>${BayanaatApp.t('promptLabel', pageDict)}</strong> ${BayanaatApp.escapeHTML(rep.aiPrompt)}</p>
+            <p style="margin-bottom:6px;"><strong>${BayanaatApp.t('answerLabel', pageDict)}</strong></p>
+            <div class="ai-response-box">${BayanaatApp.escapeHTML(rep.aiResponse)}</div>
+          `;
+        } else {
+          const st = rep.stats;
+          bodyEl.innerHTML = `
+            ${st ? `
+              <div class="table-responsive" style="margin-bottom:18px;">
+                <table class="data-table">
+                  <thead><tr><th>Count</th><th>Sum</th><th>Mean</th><th>Median</th><th>StdDev</th><th>Min</th><th>Max</th></tr></thead>
+                  <tbody>
+                    <tr>
+                      <td>${st.count}</td>
+                      <td>${st.sum.toFixed(2)}</td>
+                      <td>${st.mean.toFixed(2)}</td>
+                      <td>${st.median.toFixed(2)}</td>
+                      <td>${st.stdDev.toFixed(2)}</td>
+                      <td>${st.min.toFixed(2)}</td>
+                      <td>${st.max.toFixed(2)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            ` : ''}
+            <div class="chart-container"><canvas id="report-detail-chart"></canvas></div>
+          `;
+          if (rep.chartData && typeof Chart !== 'undefined') {
+            if (detailChart) detailChart.destroy();
+            const ctx2d = document.getElementById('report-detail-chart');
+            detailChart = new Chart(ctx2d, {
+              type: (rep.config && rep.config.chartType) || 'bar',
+              data: {
+                labels: rep.chartData.labels,
+                datasets: [{
+                  label: (rep.config && rep.config.numCol) || rep.datasetName,
+                  data: rep.chartData.values,
+                  backgroundColor: '#2563eb'
+                }]
+              },
+              options: { responsive: true, maintainAspectRatio: false }
+            });
+          }
+        }
+
+        detailCard.style.display = 'block';
+        detailCard.scrollIntoView({ behavior: 'smooth' });
+      }
+
+      document.getElementById('close-detail-btn').addEventListener('click', () => {
+        detailCard.style.display = 'none';
+      });
+
+      document.getElementById('export-pdf-btn').addEventListener('click', () => {
+        window.print();
+      });
+
+      document.getElementById('export-csv-btn').addEventListener('click', () => {
+        if (!activeReport) return;
+        const rows = [];
+        if (activeReport.type === 'ai') {
+          rows.push(['Title', 'Dataset', 'CreatedAt', 'Prompt', 'Response']);
+          rows.push([
+            activeReport.title,
+            activeReport.datasetName,
+            activeReport.createdAt,
+            activeReport.aiPrompt,
+            activeReport.aiResponse
+          ]);
+        } else {
+          rows.push(['Label', 'Value']);
+          const labels = (activeReport.chartData && activeReport.chartData.labels) || [];
+          const values = (activeReport.chartData && activeReport.chartData.values) || [];
+          labels.forEach((l, i) => rows.push([l, values[i]]));
+        }
+        const csvContent = '\uFEFF' + rows.map((r) =>
+          r.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
+        ).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bayanaat-report-${activeReport.id}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+
+      await renderList();
+    })();
+  </script>
+</body>
+</html>

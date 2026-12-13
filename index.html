@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بيانات | Bayanaat</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="auth-page">
+  <div class="auth-card" style="text-align:center;">
+    <div class="brand-icon" style="width:48px;height:48px;font-size:1.3rem;margin:0 auto 14px;">ب</div>
+    <h1 style="margin:0 0 8px;font-size:1.35rem;" data-i18n="brandName">بيانات | Bayanaat</h1>
+    <p id="status-text" style="color:var(--text-muted);margin-bottom:20px;" data-i18n="checkingSession">جاري التحقق من الجلسة...</p>
+    <div class="spinner" aria-label="Loading"></div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      const dict = {
+        ar: { checkingSession: 'جاري التحقق من جلسة المستخدم وتوجيهك...' },
+        en: { checkingSession: 'Verifying user session and redirecting...' }
+      };
+      BayanaatApp.applyTranslations(dict);
+      try {
+        await BayanaatDB.openDB();
+        const userId = BayanaatApp.getSessionUserId();
+        if (userId) {
+          const user = await BayanaatDB.getUserById(userId);
+          if (user) {
+            window.location.replace('dashboard.html');
+            return;
+          }
+          BayanaatApp.clearSession();
+        }
+        window.location.replace('login.html');
+      } catch (err) {
+        console.error(err);
+        window.location.replace('login.html');
+      }
+    })();
+  </script>
+</body>
+</html>

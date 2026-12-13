@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تحليل البيانات | بيانات - Bayanaat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="main-wrapper">
+      <header id="app-topbar" class="topbar"></header>
+
+      <main class="main-content">
+        <div id="analysis-empty" class="card empty-state" style="display:none;">
+          <div class="empty-state-icon">📈</div>
+          <p data-i18n="emptyDatasets">لم تقم برفع أي ملفات بيانات بعد.</p>
+          <a href="upload.html" class="btn btn-primary" data-i18n="uploadNow">رفع ملف بيانات الآن</a>
+        </div>
+
+        <div id="analysis-workspace" style="display:none;">
+          <!-- Controls -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title" data-i18n="configTitle">إعدادات التحليل والتصفية</h2>
+              <button id="save-report-btn" class="btn btn-success btn-sm" type="button" data-i18n="saveReportBtn">حفظ في التقارير</button>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="ds-select" data-i18n="datasetLabel">مجموعة البيانات</label>
+                <select id="ds-select" class="form-select"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="num-col-select" data-i18n="numericColLabel">العمود الرقمي (للحساب)</label>
+                <select id="num-col-select" class="form-select"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cat-col-select" data-i18n="categoryColLabel">عمود التجميع / الفئة</label>
+                <select id="cat-col-select" class="form-select"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="chart-type-select" data-i18n="chartTypeLabel">نوع الرسم البياني</label>
+                <select id="chart-type-select" class="form-select">
+                  <option value="bar">Bar</option>
+                  <option value="line">Line</option>
+                  <option value="pie">Pie</option>
+                  <option value="doughnut">Doughnut</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Row Filter -->
+            <div class="form-row" style="align-items:end;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="filter-col" data-i18n="filterColLabel">تصفية حسب العمود (اختياري)</label>
+                <select id="filter-col" class="form-select"></select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="filter-op" data-i18n="filterOpLabel">الشرط</label>
+                <select id="filter-op" class="form-select">
+                  <option value="none" data-i18n="opNone">بدون تصفية</option>
+                  <option value="equals" data-i18n="opEquals">يساوي (=)</option>
+                  <option value="contains" data-i18n="opContains">يحتوي على</option>
+                  <option value="gt" data-i18n="opGt">أكبر من (&gt;)</option>
+                  <option value="lt" data-i18n="opLt">أصغر من (&lt;)</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="filter-val" data-i18n="filterValLabel">القيمة</label>
+                <input id="filter-val" type="text" class="form-control">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <button id="run-analysis-btn" class="btn btn-primary" style="width:100%;" type="button" data-i18n="runBtn">تشغيل التحليل</button>
+              </div>
+            </div>
+          </section>
+
+          <div id="no-numeric-alert" class="alert alert-warning" style="display:none;"></div>
+
+          <!-- Descriptive Stats -->
+          <section class="kpi-grid" id="stats-grid">
+            <div class="kpi-card"><div class="kpi-label" data-i18n="statCount">العدد</div><div class="kpi-value" id="st-count">-</div></div>
+            <div class="kpi-card"><div class="kpi-label" data-i18n="statSum">المجموع</div><div class="kpi-value" id="st-sum">-</div></div>
+            <div class="kpi-card"><div class="kpi-label" data-i18n="statMean">المتوسط</div><div class="kpi-value" id="st-mean">-</div></div>
+            <div class="kpi-card"><div class="kpi-label" data-i18n="statMedian">الوسيط</div><div class="kpi-value" id="st-median">-</div></div>
+            <div class="kpi-card"><div class="kpi-label" data-i18n="statStd">الانحراف المعياري</div><div class="kpi-value" id="st-std">-</div></div>
+            <div class="kpi-card"><div class="kpi-label" data-i18n="statMinMax">الأدنى / الأعلى</div><div class="kpi-value" id="st-minmax" style="font-size:1.15rem;">-</div></div>
+          </section>
+
+          <!-- Chart -->
+          <section class="card">
+            <div class="card-header">
+              <h3 class="card-title" id="chart-title" data-i18n="chartHeading">التصور البياني التفاعلي</h3>
+              <span id="filtered-rows-badge" class="badge badge-info"></span>
+            </div>
+            <div class="chart-container">
+              <canvas id="analysis-chart"></canvas>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      const pageDict = {
+        ar: {
+          pageTitle: 'تحليل البيانات',
+          configTitle: 'إعدادات التحليل والتصفية',
+          saveReportBtn: 'حفظ في التقارير',
+          datasetLabel: 'مجموعة البيانات',
+          numericColLabel: 'العمود الرقمي',
+          categoryColLabel: 'عمود الفئة (المحور)',
+          chartTypeLabel: 'نوع الرسم البياني',
+          filterColLabel: 'تصفية حسب العمود',
+          filterOpLabel: 'الشرط',
+          filterValLabel: 'قيمة التصفية',
+          opNone: 'بدون تصفية',
+          opEquals: 'يساوي (=)',
+          opContains: 'يحتوي على',
+          opGt: 'أكبر من (>)',
+          opLt: 'أصغر من (<)',
+          runBtn: 'تحديث التحليل',
+          statCount: 'العدد (الصالح)',
+          statSum: 'المجموع',
+          statMean: 'المتوسط الحسابي',
+          statMedian: 'الوسيط',
+          statStd: 'الانحراف المعياري',
+          statMinMax: 'الأدنى / الأعلى',
+          chartHeading: 'التصور البياني التفاعلي',
+          noNumericWarn: 'لا توجد أعمدة رقمية في هذه المجموعة. يتم عرض التكرارات النصية.',
+          reportSaved: 'تم حفظ التحليل في صفحة التقارير بنجاح.',
+          rowIndexPrefix: 'صف ',
+          rowsMatched: 'صفوف مطابقة: '
+        },
+        en: {
+          pageTitle: 'Data Analysis',
+          configTitle: 'Analysis & Filter Configuration',
+          saveReportBtn: 'Save to Reports',
+          datasetLabel: 'Dataset',
+          numericColLabel: 'Numeric Column',
+          categoryColLabel: 'Group By / Label Column',
+          chartTypeLabel: 'Chart Type',
+          filterColLabel: 'Filter Column',
+          filterOpLabel: 'Condition',
+          filterValLabel: 'Filter Value',
+          opNone: 'No Filter',
+          opEquals: 'Equals (=)',
+          opContains: 'Contains',
+          opGt: 'Greater than (>)',
+          opLt: 'Less than (<)',
+          runBtn: 'Run Analysis',
+          statCount: 'Valid Count',
+          statSum: 'Sum',
+          statMean: 'Mean',
+          statMedian: 'Median',
+          statStd: 'Std Dev',
+          statMinMax: 'Min / Max',
+          chartHeading: 'Interactive Visualization',
+          noNumericWarn: 'No numeric columns detected in this dataset.',
+          reportSaved: 'Analysis saved to Reports.',
+          rowIndexPrefix: 'Row ',
+          rowsMatched: 'Matched rows: '
+        }
+      };
+
+      const ctx = await BayanaatApp.initAppShell('analysis', 'pageTitle', pageDict);
+      if (!ctx) return;
+      const { user } = ctx;
+
+      const datasets = await BayanaatDB.getUserDatasets(user.id);
+      if (datasets.length === 0) {
+        document.getElementById('analysis-empty').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('analysis-workspace').style.display = 'block';
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const paramId = urlParams.get('id');
+      let activeId = paramId || (await BayanaatDB.getActiveDatasetId(user.id)) || datasets[0].id;
+      if (!datasets.some((d) => d.id === activeId)) activeId = datasets[0].id;
+
+      const dsSelect = document.getElementById('ds-select');
+      const numSelect = document.getElementById('num-col-select');
+      const catSelect = document.getElementById('cat-col-select');
+      const chartTypeSelect = document.getElementById('chart-type-select');
+      const filterColSelect = document.getElementById('filter-col');
+      const filterOpSelect = document.getElementById('filter-op');
+      const filterValInput = document.getElementById('filter-val');
+
+      dsSelect.innerHTML = datasets.map((d) =>
+        `<option value="${d.id}" ${d.id === activeId ? 'selected' : ''}>${BayanaatApp.escapeHTML(d.name)}</option>`
+      ).join('');
+
+      let currentDataset = null;
+      let chartInstance = null;
+      let lastResult = null;
+
+      async function loadDataset(id) {
+        currentDataset = await BayanaatDB.getDatasetById(user.id, id);
+        if (!currentDataset) return;
+        await BayanaatDB.setActiveDatasetId(user.id, id);
+        const topBadge = document.getElementById('topbar-active-ds');
+        if (topBadge) topBadge.textContent = currentDataset.name;
+
+        const numCols = currentDataset.columns.filter((c) => c.type === 'number');
+        const allCols = currentDataset.columns;
+
+        const warnEl = document.getElementById('no-numeric-alert');
+        if (numCols.length === 0) {
+          warnEl.textContent = BayanaatApp.t('noNumericWarn', pageDict);
+          warnEl.style.display = 'flex';
+          numSelect.innerHTML = `<option value="">--</option>`;
+        } else {
+          warnEl.style.display = 'none';
+          numSelect.innerHTML = numCols.map((c) =>
+            `<option value="${BayanaatApp.escapeHTML(c.name)}">${BayanaatApp.escapeHTML(c.name)}</option>`
+          ).join('');
+        }
+
+        catSelect.innerHTML = allCols.map((c) =>
+          `<option value="${BayanaatApp.escapeHTML(c.name)}">${BayanaatApp.escapeHTML(c.name)}</option>`
+        ).join('');
+        // Prefer a non-numeric column for category if available
+        const firstTextCol = allCols.find((c) => c.type !== 'number');
+        if (firstTextCol) catSelect.value = firstTextCol.name;
+
+        filterColSelect.innerHTML = allCols.map((c) =>
+          `<option value="${BayanaatApp.escapeHTML(c.name)}">${BayanaatApp.escapeHTML(c.name)}</option>`
+        ).join('');
+
+        runAnalysis();
+      }
+
+      function computeDescriptiveStats(nums) {
+        const n = nums.length;
+        if (n === 0) return null;
+        const sorted = [...nums].sort((a, b) => a - b);
+        const sum = nums.reduce((a, b) => a + b, 0);
+        const mean = sum / n;
+        const mid = Math.floor(n / 2);
+        const median = n % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+        const variance = n > 1
+          ? nums.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / (n - 1)
+          : 0;
+        const stdDev = Math.sqrt(variance);
+        return {
+          count: n,
+          sum,
+          mean,
+          median,
+          stdDev,
+          min: sorted[0],
+          max: sorted[n - 1]
+        };
+      }
+
+      function runAnalysis() {
+        if (!currentDataset) return;
+        const numCol = numSelect.value;
+        const catCol = catSelect.value;
+        const chartType = chartTypeSelect.value;
+        const fCol = filterColSelect.value;
+        const fOp = filterOpSelect.value;
+        const fVal = filterValInput.value.trim();
+
+        let rows = currentDataset.rows;
+        if (fOp !== 'none' && fCol && fVal !== '') {
+          rows = rows.filter((r) => {
+            const cell = r[fCol];
+            if (cell === null || cell === undefined) return false;
+            if (fOp === 'equals') return String(cell).toLowerCase() === fVal.toLowerCase();
+            if (fOp === 'contains') return String(cell).toLowerCase().includes(fVal.toLowerCase());
+            if (fOp === 'gt') return Number(cell) > Number(fVal);
+            if (fOp === 'lt') return Number(cell) < Number(fVal);
+            return true;
+          });
+        }
+
+        document.getElementById('filtered-rows-badge').textContent =
+          `${BayanaatApp.t('rowsMatched', pageDict)}${BayanaatApp.formatNumber(rows.length)}`;
+
+        const nums = numCol
+          ? rows.map((r) => r[numCol]).filter((v) => typeof v === 'number' && !Number.isNaN(v))
+          : [];
+
+        const stats = computeDescriptiveStats(nums);
+        if (stats) {
+          document.getElementById('st-count').textContent = BayanaatApp.formatNumber(stats.count);
+          document.getElementById('st-sum').textContent = BayanaatApp.formatNumber(Number(stats.sum.toFixed(2)));
+          document.getElementById('st-mean').textContent = BayanaatApp.formatNumber(Number(stats.mean.toFixed(2)));
+          document.getElementById('st-median').textContent = BayanaatApp.formatNumber(Number(stats.median.toFixed(2)));
+          document.getElementById('st-std').textContent = BayanaatApp.formatNumber(Number(stats.stdDev.toFixed(2)));
+          document.getElementById('st-minmax').textContent =
+            `${BayanaatApp.formatNumber(Number(stats.min.toFixed(2)))} / ${BayanaatApp.formatNumber(Number(stats.max.toFixed(2)))}`;
+        } else {
+          ['st-count', 'st-sum', 'st-mean', 'st-median', 'st-std', 'st-minmax'].forEach((id) => {
+            document.getElementById(id).textContent = '-';
+          });
+        }
+
+        // Aggregate for chart
+        const grouped = new Map();
+        rows.forEach((r, idx) => {
+          const key = catCol && r[catCol] !== null && r[catCol] !== undefined && String(r[catCol]).trim() !== ''
+            ? String(r[catCol])
+            : `${BayanaatApp.t('rowIndexPrefix', pageDict)}${idx + 1}`;
+          const val = numCol && typeof r[numCol] === 'number' ? r[numCol] : 1;
+          grouped.set(key, (grouped.get(key) || 0) + val);
+        });
+
+        const entries = Array.from(grouped.entries()).slice(0, 20);
+        const labels = entries.map((e) => e[0]);
+        const values = entries.map((e) => Number(e[1].toFixed(2)));
+
+        const palette = [
+          '#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed',
+          '#0891b2', '#db2777', '#65a30d', '#ea580c', '#4f46e5'
+        ];
+
+        const canvas = document.getElementById('analysis-chart');
+        if (chartInstance) chartInstance.destroy();
+        if (typeof Chart !== 'undefined') {
+          chartInstance = new Chart(canvas, {
+            type: chartType,
+            data: {
+              labels,
+              datasets: [{
+                label: numCol || catCol,
+                data: values,
+                backgroundColor: chartType === 'line' ? 'rgba(37, 99, 235, 0.15)' : labels.map((_, i) => palette[i % palette.length]),
+                borderColor: chartType === 'line' ? '#2563eb' : '#ffffff',
+                borderWidth: chartType === 'line' ? 2 : 1,
+                tension: 0.25
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: chartType === 'pie' || chartType === 'doughnut' }
+              }
+            }
+          });
+        }
+
+        lastResult = {
+          datasetId: currentDataset.id,
+          datasetName: currentDataset.name,
+          numCol,
+          catCol,
+          chartType,
+          filter: { col: fCol, op: fOp, val: fVal },
+          matchedRows: rows.length,
+          stats,
+          chartData: { labels, values }
+        };
+      }
+
+      dsSelect.addEventListener('change', (e) => loadDataset(e.target.value));
+      document.getElementById('run-analysis-btn').addEventListener('click', runAnalysis);
+      numSelect.addEventListener('change', runAnalysis);
+      catSelect.addEventListener('change', runAnalysis);
+      chartTypeSelect.addEventListener('change', runAnalysis);
+
+      document.getElementById('save-report-btn').addEventListener('click', async () => {
+        if (!lastResult) return;
+        const title = `${lastResult.datasetName} — ${lastResult.numCol || lastResult.catCol} (${lastResult.chartType.toUpperCase()})`;
+        await BayanaatDB.saveReport(user.id, {
+          type: 'analysis',
+          title,
+          datasetId: lastResult.datasetId,
+          datasetName: lastResult.datasetName,
+          summary: lastResult.stats
+            ? `Count: ${lastResult.stats.count}, Mean: ${lastResult.stats.mean.toFixed(2)}, Sum: ${lastResult.stats.sum.toFixed(2)}`
+            : `Rows: ${lastResult.matchedRows}`,
+          config: {
+            numCol: lastResult.numCol,
+            catCol: lastResult.catCol,
+            chartType: lastResult.chartType,
+            filter: lastResult.filter
+          },
+          stats: lastResult.stats,
+          chartData: lastResult.chartData
+        });
+        BayanaatApp.showToast(BayanaatApp.t('reportSaved', pageDict), 'success');
+      });
+
+      await loadDataset(activeId);
+    })();
+  </script>
+</body>
+</html>

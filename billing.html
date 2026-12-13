@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الباقات والدفع | بيانات - Bayanaat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="main-wrapper">
+      <header id="app-topbar" class="topbar"></header>
+
+      <main class="main-content">
+        <!-- Current Subscription Status -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" data-i18n="currentSubTitle">حالة الاشتراك الحالي</h2>
+              <p id="current-sub-desc" style="margin:6px 0 0;color:var(--text-secondary);"></p>
+            </div>
+            <button id="cancel-sub-btn" class="btn btn-outline-danger btn-sm" type="button" style="display:none;" data-i18n="cancelSubBtn">إلغاء الاشتراك</button>
+          </div>
+          <div id="billing-alert" class="alert" style="display:none;"></div>
+        </section>
+
+        <!-- Stripe Backend Endpoint Config -->
+        <section class="card">
+          <div class="card-header">
+            <h3 class="card-title" data-i18n="stripeConfigTitle">ربط Stripe Checkout و Webhooks (وضع الاختبار)</h3>
+            <span id="stripe-status-badge" class="badge badge-warning"></span>
+          </div>
+          <p style="font-size:0.88rem;color:var(--text-secondary);margin-top:0;" data-i18n="stripeNote">
+            لا يتم تحديث حالة الاشتراك إلا بعد التحقق الفعلي من جلسة Stripe Checkout وتأكيد Webhook (<code>payment_status === 'paid'</code>).
+          </p>
+          <div class="form-row" style="align-items:end;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="stripe-api-base" data-i18n="stripeBaseLabel">رابط خادم Stripe (مثال: http://localhost:3000)</label>
+              <input id="stripe-api-base" type="text" class="form-control" placeholder="http://localhost:3000">
+            </div>
+            <div class="form-group" style="margin-bottom:0;display:flex;gap:8px;">
+              <button id="save-stripe-btn" class="btn btn-secondary" type="button" data-i18n="saveStripeBtn">حفظ الرابط</button>
+              <button id="clear-stripe-btn" class="btn btn-outline-danger" type="button" data-i18n="clearBtn">مسح</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pricing Tiers -->
+        <section class="grid-3" style="margin-bottom:20px;">
+          <div class="card" style="margin-bottom:0;">
+            <h3 style="margin-top:0;">Free</h3>
+            <div style="font-size:1.8rem;font-weight:800;margin-bottom:10px;">$0 <span style="font-size:0.85rem;color:var(--text-muted);font-weight:500;" data-i18n="perMonth">/ شهرياً</span></div>
+            <ul style="padding-inline-start:18px;color:var(--text-secondary);font-size:0.9rem;margin-bottom:18px;">
+              <li data-i18n="f1">تخزين محلي في IndexedDB</li>
+              <li data-i18n="f2">تحليل إحصائي ورسوم Chart.js</li>
+              <li data-i18n="f3">تصدير CSV و PDF</li>
+            </ul>
+            <button class="btn btn-secondary" disabled style="width:100%;" data-i18n="defaultTier">الباقة الأساسية</button>
+          </div>
+
+          <div class="card" style="margin-bottom:0;border-color:var(--primary);">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h3 style="margin-top:0;color:var(--primary);">Pro</h3>
+              <span class="badge badge-primary" data-i18n="popularBadge">الأكثر شيوعاً</span>
+            </div>
+            <div style="font-size:1.8rem;font-weight:800;margin-bottom:10px;">$29 <span style="font-size:0.85rem;color:var(--text-muted);font-weight:500;" data-i18n="perMonth">/ شهرياً</span></div>
+            <ul style="padding-inline-start:18px;color:var(--text-secondary);font-size:0.9rem;margin-bottom:18px;">
+              <li data-i18n="p1">جميع مزايا Free</li>
+              <li data-i18n="p2">أولوية تحليل الذكاء الاصطناعي</li>
+              <li data-i18n="p3">تقارير متقدمة غير محدودة</li>
+            </ul>
+            <button class="btn btn-primary upgrade-btn" data-plan="pro" data-amount="29" style="width:100%;" data-i18n="upgradePro">الترقية إلى Pro</button>
+          </div>
+
+          <div class="card" style="margin-bottom:0;">
+            <h3 style="margin-top:0;">Enterprise</h3>
+            <div style="font-size:1.8rem;font-weight:800;margin-bottom:10px;">$99 <span style="font-size:0.85rem;color:var(--text-muted);font-weight:500;" data-i18n="perMonth">/ شهرياً</span></div>
+            <ul style="padding-inline-start:18px;color:var(--text-secondary);font-size:0.9rem;margin-bottom:18px;">
+              <li data-i18n="e1">جميع مزايا Pro</li>
+              <li data-i18n="e2">ربط قواعد بيانات مؤسسية</li>
+              <li data-i18n="e3">دعم فني مخصص و Webhooks</li>
+            </ul>
+            <button class="btn btn-primary upgrade-btn" data-plan="enterprise" data-amount="99" style="width:100%;" data-i18n="upgradeEnt">الترقية إلى Enterprise</button>
+          </div>
+        </section>
+
+        <!-- Payment History -->
+        <section class="card">
+          <div class="card-header">
+            <h3 class="card-title" data-i18n="historyTitle">سجل المدفوعات</h3>
+          </div>
+          <div id="payments-container"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      const STRIPE_BASE_KEY = 'bayanaat_stripe_api_base';
+      const pageDict = {
+        ar: {
+          pageTitle: 'الباقات والدفع',
+          currentSubTitle: 'حالة الاشتراك الحالي',
+          cancelSubBtn: 'إلغاء الاشتراك',
+          stripeConfigTitle: 'ربط Stripe Checkout و Webhooks (وضع الاختبار)',
+          stripeNote: 'يتم تحديث الاشتراك فقط بعد تأكيد الدفع من Stripe Checkout / Webhook. لا توجد ترقيات وهمية.',
+          stripeBaseLabel: 'رابط خادم Stripe الخلفي',
+          saveStripeBtn: 'حفظ',
+          clearBtn: 'مسح',
+          perMonth: '/ شهرياً',
+          defaultTier: 'الباقة الأساسية',
+          popularBadge: 'موصى به',
+          upgradePro: 'الترقية عبر Stripe (Pro)',
+          upgradeEnt: 'الترقية عبر Stripe (Enterprise)',
+          historyTitle: 'سجل المدفوعات المؤكدة',
+          noPayments: 'لا توجد عمليات دفع مسجلة حتى الآن.',
+          colDate: 'التاريخ',
+          colPlan: 'الباقة',
+          colAmount: 'المبلغ',
+          colSession: 'معرّف الجلسة',
+          colStatus: 'الحالة',
+          configuredBadge: 'خادم الدفع مضبوط',
+          notConfiguredBadge: 'الخادم غير مضبوط',
+          errNoServer: 'خادم Stripe غير مضبوط. يرجى تشغيل الخادم الخلفي وإدخال رابطه (راجع README.md) لإتمام الدفع الحقيقي.',
+          confirmCancel: 'هل تريد إلغاء اشتراكك الحالي والعودة للباقة المجانية؟',
+          canceledToast: 'تم إلغاء الاشتراك.',
+          verifiedSuccess: 'تم تأكيد الدفع عبر Stripe وتفعيل الاشتراك بنجاح!'
+        },
+        en: {
+          pageTitle: 'Billing & Plans',
+          currentSubTitle: 'Current Subscription Status',
+          cancelSubBtn: 'Cancel Subscription',
+          stripeConfigTitle: 'Stripe Checkout & Webhook Integration (Test Mode)',
+          stripeNote: 'Subscription status is updated ONLY after verified Stripe Checkout / Webhook payment confirmation—never on a button click alone.',
+          stripeBaseLabel: 'Stripe Backend Server URL',
+          saveStripeBtn: 'Save URL',
+          clearBtn: 'Clear',
+          perMonth: '/ month',
+          defaultTier: 'Default Tier',
+          popularBadge: 'Popular',
+          upgradePro: 'Upgrade via Stripe (Pro)',
+          upgradeEnt: 'Upgrade via Stripe (Enterprise)',
+          historyTitle: 'Payment History',
+          noPayments: 'No payment transactions recorded yet.',
+          colDate: 'Date',
+          colPlan: 'Plan',
+          colAmount: 'Amount',
+          colSession: 'Session ID',
+          colStatus: 'Status',
+          configuredBadge: 'Backend Configured',
+          notConfiguredBadge: 'Not Configured',
+          errNoServer: 'Stripe backend server is not configured. Start the server with STRIPE_SECRET_KEY & STRIPE_WEBHOOK_SECRET (see README.md) to process test checkouts.',
+          confirmCancel: 'Are you sure you want to cancel your subscription and revert to Free?',
+          canceledToast: 'Subscription canceled.',
+          verifiedSuccess: 'Stripe payment verified and subscription activated!'
+        }
+      };
+
+      const ctx = await BayanaatApp.initAppShell('billing', 'pageTitle', pageDict);
+      if (!ctx) return;
+      let { user } = ctx;
+
+      const baseInput = document.getElementById('stripe-api-base');
+      const alertBox = document.getElementById('billing-alert');
+      const stripeBadge = document.getElementById('stripe-status-badge');
+
+      baseInput.value = localStorage.getItem(STRIPE_BASE_KEY) || '';
+
+      function showAlert(msg, type = 'warning') {
+        alertBox.className = `alert alert-${type}`;
+        alertBox.textContent = msg;
+        alertBox.style.display = 'flex';
+      }
+
+      function refreshStripeBadge() {
+        const hasBase = Boolean(localStorage.getItem(STRIPE_BASE_KEY));
+        stripeBadge.className = `badge ${hasBase ? 'badge-success' : 'badge-warning'}`;
+        stripeBadge.textContent = hasBase
+          ? BayanaatApp.t('configuredBadge', pageDict)
+          : BayanaatApp.t('notConfiguredBadge', pageDict);
+      }
+
+      function renderSubscriptionUI() {
+        const planText = user.plan === 'enterprise'
+          ? BayanaatApp.t('planEnterprise')
+          : user.plan === 'pro'
+            ? BayanaatApp.t('planPro')
+            : BayanaatApp.t('planFree');
+        const statusText = user.subscriptionStatus === 'canceled'
+          ? BayanaatApp.t('statusCanceled')
+          : BayanaatApp.t('statusActive');
+        document.getElementById('current-sub-desc').textContent = `${planText} — ${statusText}`;
+
+        const cancelBtn = document.getElementById('cancel-sub-btn');
+        cancelBtn.style.display = (user.plan !== 'free' && user.subscriptionStatus === 'active') ? 'inline-flex' : 'none';
+      }
+
+      async function renderPayments() {
+        const payments = await BayanaatDB.getUserPayments(user.id);
+        const container = document.getElementById('payments-container');
+        if (payments.length === 0) {
+          container.innerHTML = `<div class="empty-state" style="padding:20px;">${BayanaatApp.t('noPayments', pageDict)}</div>`;
+          return;
+        }
+        container.innerHTML = `
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>${BayanaatApp.t('colDate', pageDict)}</th>
+                  <th>${BayanaatApp.t('colPlan', pageDict)}</th>
+                  <th>${BayanaatApp.t('colAmount', pageDict)}</th>
+                  <th>${BayanaatApp.t('colSession', pageDict)}</th>
+                  <th>${BayanaatApp.t('colStatus', pageDict)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${payments.map((p) => `
+                  <tr>
+                    <td>${BayanaatApp.formatDate(p.createdAt)}</td>
+                    <td><strong>${BayanaatApp.escapeHTML((p.plan || '').toUpperCase())}</strong></td>
+                    <td>$${p.amount} ${p.currency || 'USD'}</td>
+                    <td><code>${BayanaatApp.escapeHTML(p.stripeSessionId || '-')}</code></td>
+                    <td><span class="badge badge-success">${BayanaatApp.escapeHTML(p.status)}</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      // Check returning Stripe Checkout session_id for webhook/payment verification
+      const params = new URLSearchParams(window.location.search);
+      const returnedSessionId = params.get('session_id');
+      const apiBase = localStorage.getItem(STRIPE_BASE_KEY);
+
+      if (returnedSessionId && apiBase) {
+        try {
+          const verifyResp = await fetch(`${apiBase.replace(/\/$/, '')}/api/verify-checkout-session?session_id=${encodeURIComponent(returnedSessionId)}`);
+          const verifyData = await verifyResp.json();
+          if (verifyResp.ok && verifyData.verified === true && verifyData.payment_status === 'paid') {
+            const verifiedPlan = verifyData.plan || 'pro';
+            user.plan = verifiedPlan;
+            user.subscriptionStatus = 'active';
+            await BayanaatDB.updateUser(user);
+            await BayanaatDB.savePayment(user.id, {
+              plan: verifiedPlan,
+              amount: verifyData.amount_total ? verifyData.amount_total / 100 : (verifiedPlan === 'enterprise' ? 99 : 29),
+              currency: (verifyData.currency || 'usd').toUpperCase(),
+              status: 'verified',
+              stripeSessionId: returnedSessionId,
+              webhookVerified: true
+            });
+            showAlert(BayanaatApp.t('verifiedSuccess', pageDict), 'success');
+            window.history.replaceState({}, '', 'billing.html');
+          } else {
+            showAlert(verifyData.error || 'Payment not verified yet.', 'danger');
+          }
+        } catch (err) {
+          showAlert(err.message, 'danger');
+        }
+      }
+
+      document.getElementById('save-stripe-btn').addEventListener('click', () => {
+        const val = baseInput.value.trim();
+        if (val) localStorage.setItem(STRIPE_BASE_KEY, val);
+        else localStorage.removeItem(STRIPE_BASE_KEY);
+        refreshStripeBadge();
+        alertBox.style.display = 'none';
+      });
+
+      document.getElementById('clear-stripe-btn').addEventListener('click', () => {
+        localStorage.removeItem(STRIPE_BASE_KEY);
+        baseInput.value = '';
+        refreshStripeBadge();
+      });
+
+      document.querySelectorAll('.upgrade-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const base = localStorage.getItem(STRIPE_BASE_KEY);
+          if (!base) {
+            showAlert(BayanaatApp.t('errNoServer', pageDict), 'warning');
+            return;
+          }
+          btn.disabled = true;
+          try {
+            const resp = await fetch(`${base.replace(/\/$/, '')}/api/create-checkout-session`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                plan: btn.dataset.plan,
+                userId: user.id,
+                userEmail: user.email,
+                successUrl: `${window.location.origin}${window.location.pathname}?session_id={CHECKOUT_SESSION_ID}`,
+                cancelUrl: window.location.href
+              })
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.url) {
+              throw new Error(data.error || 'Failed to create Stripe Checkout session.');
+            }
+            window.location.href = data.url;
+          } catch (err) {
+            showAlert(err.message, 'danger');
+            btn.disabled = false;
+          }
+        });
+      });
+
+      document.getElementById('cancel-sub-btn').addEventListener('click', async () => {
+        if (!confirm(BayanaatApp.t('confirmCancel', pageDict))) return;
+        user.plan = 'free';
+        user.subscriptionStatus = 'canceled';
+        await BayanaatDB.updateUser(user);
+        renderSubscriptionUI();
+        BayanaatApp.showToast(BayanaatApp.t('canceledToast', pageDict), 'success');
+      });
+
+      refreshStripeBadge();
+      renderSubscriptionUI();
+      await renderPayments();
+    })();
+  </script>
+</body>
+</html>

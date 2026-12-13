@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مساعد الذكاء الاصطناعي | بيانات - Bayanaat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="main-wrapper">
+      <header id="app-topbar" class="topbar"></header>
+
+      <main class="main-content">
+        <!-- Missing API Key Warning -->
+        <div id="api-warning" class="alert alert-warning" style="display:none;">
+          <div>
+            <strong data-i18n="missingKeyTitle">تنبيه: مفتاح Gemini API غير مضبوط</strong>
+            <div data-i18n="missingKeyDesc" style="margin-top:4px;">
+              لن يقوم النظام باختلاق إجابات وهمية. يرجى إدخال مفتاح Gemini API أدناه أو ضبط متغير البيئة <code>GEMINI_API_KEY</code> على الخادم لتفعيل المساعد.
+            </div>
+          </div>
+        </div>
+
+        <!-- API Configuration Card -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title" data-i18n="apiConfigTitle">إعداد اتصال Gemini API</h2>
+            <span id="api-status-badge" class="badge badge-warning"></span>
+          </div>
+          <div class="form-row" style="align-items:end;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="gemini-key-input" data-i18n="geminiKeyLabel">مفتاح Gemini API (يُحفظ في متصفحك)</label>
+              <input id="gemini-key-input" type="password" class="form-control" placeholder="AIza...">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="proxy-url-input" data-i18n="proxyLabel">أو رابط نقطة النهاية الخلفية (اختياري)</label>
+              <input id="proxy-url-input" type="text" class="form-control" placeholder="/api/ai">
+            </div>
+            <div class="form-group" style="margin-bottom:0;display:flex;gap:8px;">
+              <button id="save-api-btn" class="btn btn-secondary" type="button" data-i18n="saveKeyBtn">حفظ الإعدادات</button>
+              <button id="clear-api-btn" class="btn btn-outline-danger" type="button" data-i18n="clearKeyBtn">مسح</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="ai-empty" class="card empty-state" style="display:none;">
+          <div class="empty-state-icon">🤖</div>
+          <p data-i18n="emptyDatasets">لم تقم برفع أي ملفات بيانات بعد.</p>
+          <a href="upload.html" class="btn btn-primary" data-i18n="uploadNow">رفع ملف بيانات الآن</a>
+        </div>
+
+        <!-- AI Query Card -->
+        <section id="ai-workspace" class="card" style="display:none;">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title" data-i18n="askTitle">اسأل عن بياناتك باللغة الطبيعية</h3>
+              <div style="font-size:0.86rem;color:var(--text-secondary);margin-top:4px;">
+                <span data-i18n="groundedIn">مجموعة البيانات المستخدمة:</span>
+                <strong id="ai-active-ds-name">-</strong>
+                <span id="ai-active-ds-meta" style="color:var(--text-muted);"></span>
+              </div>
+            </div>
+            <select id="ai-ds-select" class="form-select" style="width:auto;min-width:220px;"></select>
+          </div>
+
+          <form id="ai-form">
+            <div class="form-group">
+              <label class="form-label" for="ai-prompt" data-i18n="promptLabel">سؤالك حول البيانات</label>
+              <textarea id="ai-prompt" rows="3" class="form-control" required data-i18n-placeholder="promptPlaceholder" placeholder="مثال: ما هي أبرز الأنماط والقيم المتطرفة في هذه البيانات؟"></textarea>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button id="ai-submit-btn" type="submit" class="btn btn-primary" data-i18n="askBtn">تحليل بالذكاء الاصطناعي</button>
+              <span id="ai-loading" style="display:none;align-items:center;gap:8px;color:var(--text-muted);font-size:0.9rem;">
+                <span class="spinner" style="width:18px;height:18px;"></span>
+                <span data-i18n="thinking">جاري التحليل من البيانات الفعلية...</span>
+              </span>
+            </div>
+          </form>
+
+          <div id="ai-error" class="alert alert-danger" style="display:none;margin-top:16px;"></div>
+
+          <div id="ai-result-wrap" style="display:none;margin-top:20px;">
+            <div class="card-header" style="margin-bottom:10px;">
+              <h4 style="margin:0;" data-i18n="aiAnswerTitle">النتيجة المستندة إلى البيانات</h4>
+              <button id="save-ai-report-btn" class="btn btn-success btn-sm" type="button" data-i18n="saveReportBtn">حفظ في التقارير</button>
+            </div>
+            <div id="ai-response-box" class="ai-response-box"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      const KEY_STORAGE = 'bayanaat_gemini_key';
+      const PROXY_STORAGE = 'bayanaat_ai_proxy';
+
+      const pageDict = {
+        ar: {
+          pageTitle: 'مساعد الذكاء الاصطناعي',
+          missingKeyTitle: 'تنبيه: مفتاح Gemini API غير مضبوط',
+          missingKeyDesc: 'لن يتم اختلاق أي إجابات وهمية. أدخل مفتاح Gemini API أدناه أو اضبط نقطة نهاية الخادم لتفعيل الإجابات الحقيقية.',
+          apiConfigTitle: 'إعداد اتصال Gemini API',
+          geminiKeyLabel: 'مفتاح Gemini API',
+          proxyLabel: 'رابط الخادم الوسيط (اختياري)',
+          saveKeyBtn: 'حفظ',
+          clearKeyBtn: 'مسح',
+          configuredBadge: 'متصل وجاهز',
+          notConfiguredBadge: 'غير مضبوط',
+          askTitle: 'اسأل عن بياناتك باللغة الطبيعية',
+          groundedIn: 'مجموعة البيانات المستخدمة:',
+          promptLabel: 'سؤالك حول البيانات',
+          promptPlaceholder: 'مثال: لخّص أهم الاتجاهات في الأعمدة الرقمية والقيم المفقودة.',
+          askBtn: 'إرسال السؤال',
+          thinking: 'جاري التحليل بالاعتماد على الصفوف الفعلية...',
+          aiAnswerTitle: 'إجابة المساعد',
+          saveReportBtn: 'حفظ كتقرير',
+          savedToast: 'تم حفظ نتيجة الذكاء الاصطناعي في التقارير.',
+          keySavedToast: 'تم حفظ إعدادات API.',
+          errNoConfig: 'لا يمكن إرسال الطلب: مفتاح Gemini API أو الخادم غير مضبوط.'
+        },
+        en: {
+          pageTitle: 'AI Assistant',
+          missingKeyTitle: 'Warning: Gemini API Key Not Configured',
+          missingKeyDesc: 'This platform never fabricates simulated AI answers. Provide a Gemini API key below or configure a backend proxy endpoint (/api/ai) to enable real dataset analysis.',
+          apiConfigTitle: 'Gemini API Connection Setup',
+          geminiKeyLabel: 'Gemini API Key',
+          proxyLabel: 'Backend Proxy URL (Optional)',
+          saveKeyBtn: 'Save',
+          clearKeyBtn: 'Clear',
+          configuredBadge: 'Configured',
+          notConfiguredBadge: 'Not Configured',
+          askTitle: 'Ask Natural-Language Questions',
+          groundedIn: 'Active Dataset:',
+          promptLabel: 'Your Question',
+          promptPlaceholder: 'e.g., Summarize key trends, outliers, and missing data patterns.',
+          askBtn: 'Ask AI',
+          thinking: 'Analyzing actual dataset rows...',
+          aiAnswerTitle: 'Grounded AI Insight',
+          saveReportBtn: 'Save to Reports',
+          savedToast: 'AI insight saved to Reports.',
+          keySavedToast: 'API settings saved.',
+          errNoConfig: 'Cannot send request: Gemini API key or backend proxy is not configured.'
+        }
+      };
+
+      const ctx = await BayanaatApp.initAppShell('ai', 'pageTitle', pageDict);
+      if (!ctx) return;
+      const { user } = ctx;
+
+      const keyInput = document.getElementById('gemini-key-input');
+      const proxyInput = document.getElementById('proxy-url-input');
+      const warningBox = document.getElementById('api-warning');
+      const statusBadge = document.getElementById('api-status-badge');
+      const submitBtn = document.getElementById('ai-submit-btn');
+
+      keyInput.value = localStorage.getItem(KEY_STORAGE) || '';
+      proxyInput.value = localStorage.getItem(PROXY_STORAGE) || '';
+
+      function refreshApiStatus() {
+        const hasKey = Boolean(localStorage.getItem(KEY_STORAGE));
+        const hasProxy = Boolean(localStorage.getItem(PROXY_STORAGE));
+        const ready = hasKey || hasProxy;
+        warningBox.style.display = ready ? 'none' : 'flex';
+        statusBadge.className = `badge ${ready ? 'badge-success' : 'badge-warning'}`;
+        statusBadge.textContent = ready
+          ? BayanaatApp.t('configuredBadge', pageDict)
+          : BayanaatApp.t('notConfiguredBadge', pageDict);
+        submitBtn.disabled = !ready;
+      }
+
+      document.getElementById('save-api-btn').addEventListener('click', () => {
+        const k = keyInput.value.trim();
+        const p = proxyInput.value.trim();
+        if (k) localStorage.setItem(KEY_STORAGE, k); else localStorage.removeItem(KEY_STORAGE);
+        if (p) localStorage.setItem(PROXY_STORAGE, p); else localStorage.removeItem(PROXY_STORAGE);
+        refreshApiStatus();
+        BayanaatApp.showToast(BayanaatApp.t('keySavedToast', pageDict), 'success');
+      });
+
+      document.getElementById('clear-api-btn').addEventListener('click', () => {
+        localStorage.removeItem(KEY_STORAGE);
+        localStorage.removeItem(PROXY_STORAGE);
+        keyInput.value = '';
+        proxyInput.value = '';
+        refreshApiStatus();
+      });
+
+      refreshApiStatus();
+
+      const datasets = await BayanaatDB.getUserDatasets(user.id);
+      if (datasets.length === 0) {
+        document.getElementById('ai-empty').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('ai-workspace').style.display = 'block';
+      const dsSelect = document.getElementById('ai-ds-select');
+      let activeId = (await BayanaatDB.getActiveDatasetId(user.id)) || datasets[0].id;
+      if (!datasets.some((d) => d.id === activeId)) activeId = datasets[0].id;
+
+      dsSelect.innerHTML = datasets.map((d) =>
+        `<option value="${d.id}" ${d.id === activeId ? 'selected' : ''}>${BayanaatApp.escapeHTML(d.name)}</option>`
+      ).join('');
+
+      let currentDataset = null;
+      let lastAiRecord = null;
+
+      async function loadDataset(id) {
+        currentDataset = await BayanaatDB.getDatasetById(user.id, id);
+        if (!currentDataset) return;
+        await BayanaatDB.setActiveDatasetId(user.id, id);
+        const topBadge = document.getElementById('topbar-active-ds');
+        if (topBadge) topBadge.textContent = currentDataset.name;
+
+        document.getElementById('ai-active-ds-name').textContent = currentDataset.name;
+        document.getElementById('ai-active-ds-meta').textContent =
+          ` (${BayanaatApp.formatNumber(currentDataset.rowCount)} × ${BayanaatApp.formatNumber(currentDataset.colCount)})`;
+      }
+
+      dsSelect.addEventListener('change', (e) => loadDataset(e.target.value));
+      await loadDataset(activeId);
+
+      function buildGroundedContext(ds) {
+        const schemaText = ds.columns
+          .map((c) => `- ${c.name} (${c.type}, missing: ${c.missingCount}, unique: ${c.uniqueCount})`)
+          .join('\n');
+        const sampleRows = ds.rows.slice(0, 25);
+        return `Dataset Name: ${ds.name}\nTotal Rows: ${ds.rowCount}\nCompleteness: ${ds.completenessPct.toFixed(1)}%\nSchema:\n${schemaText}\n\nSample Rows (first ${sampleRows.length}):\n${JSON.stringify(sampleRows)}`;
+      }
+
+      document.getElementById('ai-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const apiKey = localStorage.getItem(KEY_STORAGE);
+        const proxyUrl = localStorage.getItem(PROXY_STORAGE);
+        const errEl = document.getElementById('ai-error');
+        const loadingEl = document.getElementById('ai-loading');
+        const resultWrap = document.getElementById('ai-result-wrap');
+        const responseBox = document.getElementById('ai-response-box');
+
+        errEl.style.display = 'none';
+        if (!apiKey && !proxyUrl) {
+          errEl.textContent = BayanaatApp.t('errNoConfig', pageDict);
+          errEl.style.display = 'flex';
+          return;
+        }
+
+        const userQuestion = document.getElementById('ai-prompt').value.trim();
+        const datasetContext = buildGroundedContext(currentDataset);
+        const systemInstruction = `You are a precise data analyst for the Bayanaat platform. Answer strictly using the provided dataset schema and rows. If a metric cannot be determined from the provided rows, state that explicitly. Respond in ${BayanaatApp.getLang() === 'ar' ? 'Arabic' : 'English'}.`;
+
+        loadingEl.style.display = 'inline-flex';
+        submitBtn.disabled = true;
+
+        try {
+          let answerText = '';
+          if (proxyUrl) {
+            const resp = await fetch(proxyUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                question: userQuestion,
+                datasetContext,
+                language: BayanaatApp.getLang()
+              })
+            });
+            if (!resp.ok) throw new Error(`Proxy error (${resp.status})`);
+            const data = await resp.json();
+            answerText = data.answer || data.text || JSON.stringify(data);
+          } else {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const resp = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [{ text: `${systemInstruction}\n\n${datasetContext}\n\nUser Question: ${userQuestion}` }]
+                }]
+              })
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+              throw new Error((data.error && data.error.message) || `Gemini API Error (${resp.status})`);
+            }
+            answerText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (!answerText) throw new Error('Empty response from Gemini API.');
+          }
+
+          responseBox.textContent = answerText;
+          resultWrap.style.display = 'block';
+          lastAiRecord = {
+            datasetId: currentDataset.id,
+            datasetName: currentDataset.name,
+            aiPrompt: userQuestion,
+            aiResponse: answerText
+          };
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.style.display = 'flex';
+        } finally {
+          loadingEl.style.display = 'none';
+          refreshApiStatus();
+        }
+      });
+
+      document.getElementById('save-ai-report-btn').addEventListener('click', async () => {
+        if (!lastAiRecord) return;
+        await BayanaatDB.saveReport(user.id, {
+          type: 'ai',
+          title: `AI: ${lastAiRecord.datasetName} — ${lastAiRecord.aiPrompt.slice(0, 48)}`,
+          datasetId: lastAiRecord.datasetId,
+          datasetName: lastAiRecord.datasetName,
+          summary: lastAiRecord.aiPrompt,
+          aiPrompt: lastAiRecord.aiPrompt,
+          aiResponse: lastAiRecord.aiResponse
+        });
+        BayanaatApp.showToast(BayanaatApp.t('savedToast', pageDict), 'success');
+      });
+    })();
+  </script>
+</body>
+</html>

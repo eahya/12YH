@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الإعدادات | بيانات - Bayanaat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="main-wrapper">
+      <header id="app-topbar" class="topbar"></header>
+
+      <main class="main-content">
+        <div class="grid-2">
+          <!-- Profile & Language -->
+          <section class="card">
+            <h2 class="card-title" style="margin-bottom:16px;" data-i18n="profileSection">الملف الشخصي واللغة</h2>
+            <form id="profile-form">
+              <div class="form-group">
+                <label class="form-label" for="profile-name" data-i18n="nameLabel">الاسم</label>
+                <input id="profile-name" type="text" class="form-control" required minlength="2">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="profile-email" data-i18n="emailLabel">البريد الإلكتروني</label>
+                <input id="profile-email" type="email" class="form-control" disabled>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="profile-lang" data-i18n="langLabel">لغة الواجهة واتجاه العرض</label>
+                <select id="profile-lang" class="form-select">
+                  <option value="ar">العربية (RTL)</option>
+                  <option value="en">English (LTR)</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary" data-i18n="saveProfileBtn">حفظ التغييرات</button>
+            </form>
+          </section>
+
+          <!-- Backup & Restore + Sign Out -->
+          <section class="card">
+            <h2 class="card-title" style="margin-bottom:16px;" data-i18n="backupSection">النسخ الاحتياطي وإدارة الجلسة</h2>
+            <p style="color:var(--text-secondary);font-size:0.9rem;margin-top:0;" data-i18n="backupDesc">
+              قم بتصدير نسخة احتياطية كاملة (JSON) تشمل مجموعات البيانات والتقارير، أو استعدها في أي وقت.
+            </p>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <button id="settings-export-btn" class="btn btn-secondary" type="button" data-i18n="exportBackup">تصدير نسخة احتياطية (JSON)</button>
+              <div>
+                <input id="restore-file-input" type="file" accept=".json,application/json" style="display:none;">
+                <button id="settings-restore-btn" class="btn btn-primary" type="button" style="width:100%;" data-i18n="restoreBtn">استعادة نسخة احتياطية (JSON)</button>
+              </div>
+              <div id="restore-alert" class="alert" style="display:none;margin-bottom:0;"></div>
+              <hr style="border:none;border-top:1px solid var(--border-color);width:100%;margin:8px 0;">
+              <button id="settings-signout-btn" class="btn btn-danger" type="button" data-i18n="signOut">تسجيل الخروج الآمن</button>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (async function () {
+      const pageDict = {
+        ar: {
+          pageTitle: 'الإعدادات',
+          profileSection: 'الملف الشخصي واللغة',
+          nameLabel: 'الاسم الكامل',
+          emailLabel: 'البريد الإلكتروني',
+          langLabel: 'لغة الواجهة واتجاه العرض',
+          saveProfileBtn: 'حفظ التغييرات',
+          backupSection: 'النسخ الاحتياطي وإدارة الجلسة',
+          backupDesc: 'تصدير واستعادة نسخة احتياطية كاملة بصيغة JSON لمساحة عملك.',
+          restoreBtn: 'استعادة نسخة احتياطية (JSON)',
+          profileSaved: 'تم تحديث الإعدادات بنجاح.',
+          restoreSuccess: 'تمت الاستعادة بنجاح: {d} مجموعة بيانات و {r} تقرير.',
+          restoreError: 'ملف النسخة الاحتياطية غير صالح.'
+        },
+        en: {
+          pageTitle: 'Settings',
+          profileSection: 'Profile & Language',
+          nameLabel: 'Full Name',
+          emailLabel: 'Email Address',
+          langLabel: 'Interface Language & Direction',
+          saveProfileBtn: 'Save Changes',
+          backupSection: 'Backup & Session Management',
+          backupDesc: 'Export or restore a complete JSON backup of your datasets, reports, and billing history.',
+          restoreBtn: 'Restore JSON Backup',
+          profileSaved: 'Settings updated successfully.',
+          restoreSuccess: 'Backup restored: {d} datasets and {r} reports.',
+          restoreError: 'Invalid JSON backup file.'
+        }
+      };
+
+      const ctx = await BayanaatApp.initAppShell('settings', 'pageTitle', pageDict);
+      if (!ctx) return;
+      const { user } = ctx;
+
+      const nameInput = document.getElementById('profile-name');
+      const emailInput = document.getElementById('profile-email');
+      const langSelect = document.getElementById('profile-lang');
+
+      nameInput.value = user.name;
+      emailInput.value = user.email;
+      langSelect.value = BayanaatApp.getLang();
+
+      document.getElementById('profile-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        user.name = nameInput.value.trim();
+        user.language = langSelect.value;
+        await BayanaatDB.updateUser(user);
+        BayanaatApp.setLang(user.language);
+        BayanaatApp.showToast(BayanaatApp.t('profileSaved', pageDict), 'success');
+        setTimeout(() => window.location.reload(), 400);
+      });
+
+      document.getElementById('settings-export-btn').addEventListener('click', async () => {
+        const backup = await BayanaatDB.exportUserBackup(user.id);
+        BayanaatApp.downloadJSON(`bayanaat-backup-${new Date().toISOString().slice(0, 10)}.json`, backup);
+      });
+
+      const restoreInput = document.getElementById('restore-file-input');
+      const restoreAlert = document.getElementById('restore-alert');
+
+      document.getElementById('settings-restore-btn').addEventListener('click', () => restoreInput.click());
+      restoreInput.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        restoreAlert.style.display = 'none';
+        try {
+          const text = await file.text();
+          const json = JSON.parse(text);
+          const res = await BayanaatDB.restoreUserBackup(user.id, json);
+          restoreAlert.className = 'alert alert-success';
+          restoreAlert.textContent = BayanaatApp.t('restoreSuccess', pageDict)
+            .replace('{d}', res.datasetsCount)
+            .replace('{r}', res.reportsCount);
+          restoreAlert.style.display = 'flex';
+        } catch (err) {
+          restoreAlert.className = 'alert alert-danger';
+          restoreAlert.textContent = BayanaatApp.t('restoreError', pageDict);
+          restoreAlert.style.display = 'flex';
+        }
+      });
+
+      document.getElementById('settings-signout-btn').addEventListener('click', () => {
+        BayanaatApp.clearSession();
+        window.location.replace('login.html');
+      });
+    })();
+  </script>
+</body>
+</html>
